@@ -159,8 +159,11 @@ export class SystemMonitor {
     };
   }
 
-  /** Start the terminal if needed and wait until the replayed history has arrived (quiet for `settleMs`). */
-  async ensureStarted(settleMs = 400, maxMs = 8000): Promise<void> {
+  /**
+   * Start the terminal if needed and wait until the replayed history has arrived (quiet for `settleMs`). The
+   * station sends the history in batches with gaps of several hundred ms and no end marker.
+   */
+  async ensureStarted(settleMs = 1500, maxMs = 10000): Promise<void> {
     if (!this.child) this.start();
     const deadline = this.startedAt + maxMs;
     while (Date.now() < deadline) {
