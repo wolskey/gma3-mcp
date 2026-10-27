@@ -42,6 +42,8 @@ import { setPropertyChecked } from "./tools/setproperty.js";
 import { registerTempoSyncTools, resyncPlayback, RESYNC_NOTE } from "./tools/temposync.js";
 import { annotatePlayback, readTargetState, registerLiveStateTools, stateAfterFrame } from "./tools/livestate.js";
 import { registerPoolUsageTools, shapeListing } from "./tools/poolusage.js";
+import { registerSystemMonitorTools } from "./tools/sysmon.js";
+import { registerTerminalTools } from "./tools/terminal.js";
 
 const env = process.env;
 const bridge = new Gma3Bridge({
@@ -705,6 +707,8 @@ registerShowTools(server, toolContext);
 registerTagTools(server, toolContext);
 registerTempoSyncTools(server, toolContext);
 registerPoolUsageTools(server, toolContext);
+registerSystemMonitorTools(server, toolContext);
+registerTerminalTools(server, toolContext);
 
 server.registerResource(
   "cheatsheet",

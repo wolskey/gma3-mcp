@@ -13,6 +13,9 @@
 | `GMA3_OSC_PREFIX` | *(none)* | OSC prefix configured in onPC, without slashes |
 | `GMA3_INSTALL_DIR` | `~/MALightingTechnology` | Base folder containing versioned `gma3_<version>` directories; set explicitly on Windows |
 | `GMA3_HELP_DIR` | *(auto-detected)* | Override with the exact manual HTML directory (`gma3_<version>/shared/language/HTML`) |
+| `GMA3_TERMINAL` | *(auto-detected)* | MA's terminal client `gma3_<version>/bin/app_terminal.exe` for `gma3_system_monitor` and `gma3_terminal_command`; found below `%ProgramFiles%\MALightingTechnology` (or `GMA3_PROGRAM_DIR`) when unset |
+| `GMA3_SYSMON_HOST` | `GMA3_BRIDGE_HOST` | Default station (IP) for `gma3_system_monitor` and `gma3_terminal_command`; both also take a `host` per call |
+| `GMA3_SYSMON_BUFFER` | `10000` | System Monitor entries kept in memory per station |
 
 ## Tools
 
@@ -26,6 +29,8 @@
 | `gma3_list_children` | Children of an object with selected property values, paginated; `truncated: true` when more follow, `compact: true` ([below](#pool-usage-and-truncated-listings)) |
 | `gma3_objects` | Resolve a range like `Fixture 1 Thru 20` to objects with property values. Page and executor lists are expanded by the bridge (v0.20.0, [below](#page-and-executor-ranges-plugin-v0200)), and so are preset ranges and `+` lists that name the pool (v0.46.0, [below](#preset-ranges-plugin-v0460)); `truncated: true` when more follow, `compact: true` |
 | `gma3_pool_usage` | Read-only: per pool, the stored count, the used numbers as ranges, optional `[no, name]` pairs and the first free block of a size; preset pools, a page's executors and every page ([below](#pool-usage-and-truncated-listings)) |
+| `gma3_system_monitor` | Read-only: the System Monitor of the local or any networked station (history, then new lines), filtered by severity, text, regex and source, with a `seq` cursor and a server-side wait; no bridge needed ([docs](tools/system-monitor.md)) |
+| `gma3_terminal_command` | Command lines on any station by IP through MA's Cmdline protocol, returning the printed text (List output, feedback): the counterpart of grandMA2 telnet; no bridge needed, not checked or read back ([docs](tools/system-monitor.md#gma3_terminal_command)) |
 | `gma3_dump` | Raw `Dump()` text of an object |
 | `gma3_set_property` | `Set()` a property and read it back: plain values (Yes/No, enums, numbers, exact text) are verified, a kept value is an error naming the lock (or saying its state is unknown); references, a macro line's Command and Wait, Tags and reformatted values are returned unverified with the typed tool that checks them |
 | `gma3_playback` | Go+, Go-, Pause, Off, Top, Flash, Load, ReSync, ... on a sequence, executor or tag; reads the playback state back a frame later (for a tag, every tagged sequence) ([docs](tools/live-reads.md), [resync](tools/tempo-sync.md#resync)) |
