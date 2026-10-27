@@ -18,10 +18,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import path from "node:path";
 import { z } from "zod";
 import { json, type RegisterTools } from "./context.js";
-import { TERMINAL_READY_MS, findTerminal, stripAnsi } from "./sysmon.js";
-
-/** Interval of the empty lines that make app_terminal act on the line before them. */
-const KICK_MS = 300;
+import { KICK_MS, TERMINAL_READY_MS, findTerminal, stripAnsi } from "./sysmon.js";
 
 /** The Cmdline prompt after ANSI stripping: user, then the default keyword in brackets. */
 const PROMPT = /(?:^|\n)([^\s\[\]>]+)\[([^\]\n]*)\]>/g;

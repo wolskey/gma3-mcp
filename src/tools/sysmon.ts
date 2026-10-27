@@ -48,6 +48,9 @@ export interface ParsedLine {
 /** Delay between the terminal's "Unconnected>" prompt and the first command it reliably reads. */
 export const TERMINAL_READY_MS = 800;
 
+/** Interval of the empty lines that keep app_terminal reading stdin and passing on output. */
+export const KICK_MS = 250;
+
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;]*m/g;
 const ENTRY = /^(?:[^\s>]*>)?\s*(\d+h\d{2}m\d{2}(?:\.\d+)?s)\s+(.+?) : (.*)$/;
@@ -210,11 +213,13 @@ export class SystemMonitor {
       if (sent || this.child !== child) return;
       sent = true;
       child.stdin.write(`sysmon ${this.opts.host}\n`);
-      // app_terminal acts on a line only when more input follows it; empty lines are ignored by the protocol.
+      // app_terminal acts on a stdin line only when more input follows it, and it passes on new monitor lines
+      // only while stdin is active: without input after the history, live lines never arrive. Empty lines,
+      // for as long as the terminal runs, keep both going; the protocol ignores them.
       kick = setInterval(() => {
-        if (this.connected || this.child !== child) clearInterval(kick);
+        if (this.child !== child) clearInterval(kick);
         else child.stdin.write("\n");
-      }, 300);
+      }, KICK_MS);
     };
     // "Unconnected>" is printed before the terminal reads stdin; give it a moment after that.
     let fallback = setTimeout(send, 3000);
@@ -224,10 +229,11 @@ export class SystemMonitor {
         clearTimeout(fallback);
         fallback = setTimeout(send, TERMINAL_READY_MS);
       }
-      this.feed(chunk);
+      // A replaced terminal flushes its output on exit; those lines would end the replay skip of the new one.
+      if (this.child === child) this.feed(chunk);
     });
     child.stderr.setEncoding("utf8");
-    child.stderr.on("data", (chunk: string) => this.note(chunk));
+    child.stderr.on("data", (chunk: string) => this.child === child && this.note(chunk));
     child.on("error", (err) => this.note(`terminal error: ${err.message}`));
     child.on("exit", (code) => {
       clearTimeout(fallback);
