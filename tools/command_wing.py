@@ -42,6 +42,7 @@ TOGGLES = [
 ]
 SELECTION = [
     ("Prev", "now", "Previous"), ("Set", "now", "Set"), ("Next", "now", "Next"), ("All", "now", "All"),
+    ("Up", "now", "Up"), ("Down", "now", "Down"),
 ]
 PLAYBACK = [
     ("Go-", "now", "Go-"), ("Pause", "now", "Pause"), ("Go+", "now", "Go+"),
