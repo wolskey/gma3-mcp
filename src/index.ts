@@ -50,6 +50,7 @@ import { registerViewTools } from "./tools/views.js";
 import { registerReplaceTypeTools } from "./tools/replacetype.js";
 import { registerSongShowTools } from "./tools/songshow.js";
 import { registerPresetCopyTools } from "./tools/presetcopy.js";
+import { registerTimecodeShiftTools } from "./tools/tcshift.js";
 import { resolveRefAlias } from "./refalias.js";
 import { commandWarnings, isPatchCommand, sendViaTerminal, terminalAvailable, terminalFeedback } from "./transport.js";
 import { registerTempoSyncTools, resyncPlayback, RESYNC_NOTE } from "./tools/temposync.js";
@@ -783,6 +784,7 @@ registerViewTools(server, toolContext);
 registerReplaceTypeTools(server, toolContext);
 registerSongShowTools(server, toolContext);
 registerPresetCopyTools(server, toolContext);
+registerTimecodeShiftTools(server, toolContext);
 
 server.registerResource(
   "cheatsheet",
