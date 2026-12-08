@@ -43,7 +43,7 @@ test("sizes, durations, WAV headers, file names, ffmpeg arguments", () => {
   assert.equal(isMa3Wav(info, 1), false);
   assert.equal(isMa3Wav(readWavInfo(wav(0.01, 2, 48000))), false);
   assert.equal(readWavInfo(Buffer.from("ID3....")), undefined);
-  assert.equal(soundFileName("C:/x/Dobrze wiem (Remix).mp3", false), "Dobrze_wiem_Remix.wav");
+  assert.equal(soundFileName("C:/x/Test Song (Remix).mp3", false), "Test_Song_Remix.wav");
   assert.equal(soundFileName("żółć.mp3", true), "zolc_mono.wav");
   assert.deepEqual(ffmpegArgs("a.mp3", "b.wav", true).slice(-8), ["-vn", "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", "b.wav"]);
 });
@@ -69,7 +69,7 @@ async function world(pool: Array<{ no: number; name: string; size: string; dur: 
 }
 
 test("import: a 44.1k/16 WAV that fits is copied into the sounds folder, imported and read back", async () => {
-  const w = await world([{ no: 1, name: "Kombi", size: "20MB", dur: "200.00" }], (c, pool) => {
+  const w = await world([{ no: 1, name: "Song A", size: "20MB", dur: "200.00" }], (c, pool) => {
     if (c.startsWith("Import Sound Library")) pool.push({ no: 3, name: "song", size: "172.3KB", dur: "1.00" });
   });
   try {

@@ -1,7 +1,7 @@
 /**
  * gma3_patch_replace_type: fixtures to another fixture type IN PLACE when gma3_patch_retype refuses (other channels,
  * other mode names): remove them, add the new type at the same FIDs, DMX addresses and names, and put every fixture
- * back at its 3D position, rotation and mesh mirroring (live 2026-12-06: ZYAVA MOVE -> ZYAVA, MA2 type -> GDTF).
+ * back at its 3D position, rotation and mesh mirroring (live 2026-12-06: one GDTF revision with other channels, a grandMA2 library type -> its GDTF).
  *
  * The steps are the structured tools, each with its own session, isolation check and read-back:
  *   read (patch.list + positions) -> gma3_patch_remove -> gma3_patch_add (one per fixture, its old address) ->

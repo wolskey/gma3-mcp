@@ -7,7 +7,7 @@ import { buildSongShow, findSongMap, planAccents, planMainCues, planSongShow, ti
 import type { InvokeResult } from "../src/registry.ts";
 
 const MAP: SongMap = {
-  source: { file: "Dobrze wiem.mp3", wav_for_ma3: "C:/cache/mix_44k16.wav", duration: 199.7 },
+  source: { file: "Test Song.mp3", wav_for_ma3: "C:/cache/mix_44k16.wav", duration: 199.7 },
   grid: { bpm: 137, beat_period: 0.437953, meter: 4, first_downbeat: 0.004 },
   sections: [
     { id: 1, letter: "A", name: "intro 1", kind: "intro", start: 0 },
@@ -50,7 +50,7 @@ test("accents: Goto/Off pairs, the Off pulled before the next accent", () => {
 
 test("plan: sound import, main cues (tracking off, OWO off), accents High + OffCue fade, timecode internal, sound track last", () => {
   const plan = planSongShow(MAP, {
-    timecode: 2, timecode_name: "Dobrze wiem", sequence: { number: 3, name: "Dobrze wiem TC" }, fixtures: "Group 9", fade: 0.5,
+    timecode: 2, timecode_name: "Test Song", sequence: { number: 3, name: "Test Song TC" }, fixtures: "Group 9", fade: 0.5,
     section_looks: { default: "21.41" },
     accents: { sequence: { number: 4, name: "DW akcenty" }, preset: "21.4" },
     sound: { sound: 3 },
@@ -94,13 +94,13 @@ test("build: steps run in order and a failed step stops the rest", async () => {
 test("song maps are found in the songmap cache by a fragment of the name", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "songmap-"));
   try {
-    for (const [d, file] of [["Dobrze_wiem_bde6", "Dobrze wiem.mp3"], ["Alfons___Ganjaman_7c3", "Alfons - Ganjaman.mp3"]]) {
+    for (const [d, file] of [["Test_Song_bde6", "Test Song.mp3"], ["Other_Artist___Dance_7c3", "Other Artist - Dance.mp3"]]) {
       fs.mkdirSync(path.join(dir, d));
       fs.writeFileSync(path.join(dir, d, "song_map.json"), JSON.stringify({ ...MAP, source: { file } }));
     }
-    assert.equal(findSongMap("dobrze wiem", dir).map.source?.file, "Dobrze wiem.mp3");
-    assert.equal(findSongMap("GANJAMAN", dir).map.source?.file, "Alfons - Ganjaman.mp3");
-    assert.throws(() => findSongMap("kombi", dir), /no analysed song/);
+    assert.equal(findSongMap("test song", dir).map.source?.file, "Test Song.mp3");
+    assert.equal(findSongMap("DANCE", dir).map.source?.file, "Other Artist - Dance.mp3");
+    assert.throws(() => findSongMap("missing", dir), /no analysed song/);
     assert.throws(() => findSongMap("m", dir), /matches 2 songs/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

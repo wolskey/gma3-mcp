@@ -7,7 +7,7 @@
  * "101.2") or ids/ranges, and the server expands them before the store:
  *   - "Group n": the group's members as stored (group.read, bridge 0.21.0);
  *   - expand "leaves" (default): every member or fixture down to its deepest subfixtures (cells), because values on a
- *     parent do not reach the cells' virtual dimmers and colours (ZYAVA glow, QUADRO cells);
+ *     parent do not reach the cells' virtual dimmers and colours (pixel bars, cells of a multi-part fixture);
  *   - expand "none": the members/ids as given.
  * The store itself is gma3_store_preset's batch form (built in Preview, every look checked, stored, read back), then
  * every phaser is gma3_build_phaser with existing "merge" on the same preset (built in Preview, checked per fixture,

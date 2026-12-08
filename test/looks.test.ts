@@ -5,7 +5,7 @@ import { colorValues, expandTargets, storeLookPreset } from "../src/tools/looks.
 import type { InvokeResult } from "../src/registry.ts";
 import { FakeBridge } from "./helpers/fake-bridge.ts";
 
-/** A QUADRO-like fixture 101: 101.5 (glow, cells 1-4) and 101.6 (no cells); a group of the parents 101.5 + 102.5. */
+/** A multi-part fixture 101: 101.5 (glow, cells 1-4) and 101.6 (no cells); a group of the parents 101.5 + 102.5. */
 async function world() {
   const fake = new FakeBridge();
   const port = await fake.listen();

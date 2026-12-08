@@ -822,7 +822,7 @@ test("#102 review of #108: with verify off, a store whose name nobody read makes
 
 test("phase step counts the grid's X positions, not the fixtures (cells sharing a column); a clipped run with repeat is refused", () => {
   const base: Effect = { unit: "percent", steps: [], phaser: { phaseStep: { from: 0, step: 36 } } };
-  // 50 cells in 10 columns of 5 (ZYAVA glow blocks): 36 degrees between columns, 0 -> 324.
+  // 50 cells in 10 columns of 5 (a pixel bar group in blocks): 36 degrees between columns, 0 -> 324.
   assert.deepEqual(planEffect(base, 50, 10).effect.phaser.phase, { from: 0, to: 324 });
   assert.deepEqual(planEffect(base, 50).effect.phaser.phase, { from: 0, to: 1764 }, "without the grid every fixture is a slot");
   const rep = planEffect({ ...base, phaser: { phaseStep: { from: 0, step: 180 }, repeat: { kind: "blocks", count: 5 } } as any }, 10).effect.phaser;

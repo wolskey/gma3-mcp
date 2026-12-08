@@ -1,6 +1,6 @@
 # Show workflows (fork additions)
 
-Composite tools for the work that needed workarounds on onPC 2.5.1 (December 2026: shows "kombi 3q 5z", "rolka insta").
+Composite tools for the work that needed workarounds on onPC 2.5.1 (December 2026).
 Each one calls the structured tools step by step through the tool registry (`src/registry.ts`), so every step has that
 tool's own checks and read-back, and the result lists each step's own result. A failed step stops the rest; nothing is
 retried. The composite tool does not hold the mutation lock between its steps (the lock is not reentrant), so another
@@ -36,10 +36,10 @@ One preset (typically an All preset `21.n`) holding a whole look over many group
 A song as a timecode show from its song map (songmap: `analyze_song`, `get_song_map`) and looks.
 
 ```json
-{ "song": "Dobrze wiem", "timecode": 2, "timecode_name": "Dobrze wiem",
-  "sequence": { "number": 3, "name": "Dobrze wiem TC" }, "fixtures": "Group 9", "fade": 0.5,
+{ "song": "My Song", "timecode": 2, "timecode_name": "My Song",
+  "sequence": { "number": 3, "name": "My Song TC" }, "fixtures": "Group 9", "fade": 0.5,
   "section_looks": { "intro 1": "21.41", "refren": "21.45", "default": "21.42" },
-  "accents": { "sequence": { "number": 4, "name": "DW akcenty" }, "preset": "21.4", "min_rank": 3, "hold": 0.12, "off_fade": 0.3 },
+  "accents": { "sequence": { "number": 4, "name": "My Song accents" }, "preset": "21.4", "min_rank": 3, "hold": 0.12, "off_fade": 0.3 },
   "sound": { "sound": 3, "mode": "track" },
   "exclusive": true }
 ```
@@ -79,7 +79,7 @@ A user view from a window list, e.g. the timecode programming view:
 ```json
 { "view": 7, "name": "Song TC", "view_button": 4, "exclusive": true,
   "windows": [
-    { "window": "3d", "x": 0, "y": 0, "w": 22, "h": 13, "camera": "ZYAVA" },
+    { "window": "3d", "x": 0, "y": 0, "w": 22, "h": 13, "camera": "Front" },
     { "window": "sequence_sheet", "x": 22, "y": 0, "w": 14, "h": 13 },
     { "window": "timecode", "x": 0, "y": 13, "w": 36, "h": 7 } ] }
 ```

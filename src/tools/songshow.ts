@@ -1,6 +1,6 @@
 /**
  * gma3_build_song_show: a timecode show for one song from its song map and a list of looks, the recipe that worked
- * on onPC 2.5.1 (Kombi, Dobrze wiem, Ganjaman, Die Welt brennt; live 2026-12-04..08):
+ * on onPC 2.5.1 (four songs programmed live 2026-12-04..08):
  *
  *   - main sequence: Tracking off, cues in time order 1..N (a repeat is its own cue), every cue one look (typically a
  *     look preset 21.n on one group) with its own fade (a call-level fade did not reach the cues);

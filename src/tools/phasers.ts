@@ -374,7 +374,7 @@ export function planEffect(e: Effect, n: number, phaseSlots: number = n): { effe
   const phaser: PhaserLayers = { ...e.phaser };
   if (phaser.phaseStep) {
     // The console spreads the phase over the grid's X positions, not the fixtures: a group whose cells share a column
-    // (ZYAVA glow: blocks of 5) has fewer phase slots than members (live 2026-12-07: a step over 50 cells read chaotic).
+    // (e.g. pixel bars whose cells form blocks of 5) has fewer phase slots than members (live 2026-12-07: a step over 50 cells read chaotic).
     phaser.phase = { from: phaser.phaseStep.from, to: round3(phaser.phaseStep.from + phaser.phaseStep.step * Math.max(0, phaseSlots - 1)) };
     phaser.phaseFromStep = phaser.phaseStep.step;
     delete phaser.phaseStep;

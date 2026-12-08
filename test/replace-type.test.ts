@@ -10,16 +10,16 @@ test("addresses and the add plan keep FID, address, name and stage", () => {
   assert.equal(singleAddress("2.045"), "2.045");
   assert.equal(singleAddress(""), undefined);
   assert.equal(singleAddress("1.001,2.001"), undefined);
-  assert.deepEqual(planAdds([{ fid: 2, name: "ZYAVA 2", patch: "1.045", stage: "Stage 1" }], { fids: [2], type: "ZYAVA", mode: "Standard" }), [
-    { type: "ZYAVA", mode: "Standard", fid: 2, count: 1, address: "1.045", name: "ZYAVA 2", stage: "Stage 1", exclusive: true },
+  assert.deepEqual(planAdds([{ fid: 2, name: "Bar 2", patch: "1.045", stage: "Stage 1" }], { fids: [2], type: "Generic LED Pixel bar", mode: "Standard" }), [
+    { type: "Generic LED Pixel bar", mode: "Standard", fid: 2, count: 1, address: "1.045", name: "Bar 2", stage: "Stage 1", exclusive: true },
   ]);
 });
 
 async function world(fail?: string) {
   const fake = new FakeBridge();
   const port = await fake.listen();
-  fake.on("patch.list", () => ({ total: 2, offset: 0, count: 2, fixtures: [{ fid: 2, name: "Z2", type: "ZYAVA MOVE", mode: "Std", patch: "1.045" }, { fid: 4, name: "Z4", type: "ZYAVA MOVE", mode: "Std", patch: "1.133" }] }));
-  fake.on("patch.types", () => ({ count: 1, types: [{ no: 9, name: "ZYAVA", modes: [{ name: "Standard" }] }] }));
+  fake.on("patch.list", () => ({ total: 2, offset: 0, count: 2, fixtures: [{ fid: 2, name: "Z2", type: "Generic LED Pixel bar Mk1", mode: "Std", patch: "1.045" }, { fid: 4, name: "Z4", type: "Generic LED Pixel bar Mk1", mode: "Std", patch: "1.133" }] }));
+  fake.on("patch.types", () => ({ count: 1, types: [{ no: 9, name: "Generic LED Pixel bar", modes: [{ name: "Standard" }] }] }));
   fake.on("objects", (args) => {
     const items = [2, 4].map((fid) => ({ class: "Fixture", fields: args.fields.includes("ROTDIRECT") ? { FID: fid, ROTDIRECT: "0,0,0,1" } : { FID: fid, Name: `Z${fid}`, POSX: fid, POSY: 0.25, POSZ: 2, ROTX: -90, ROTY: 105, ROTZ: 15, MESHMIRRORX: "No" } }));
     return { items };
@@ -37,7 +37,7 @@ async function world(fail?: string) {
 test("replace type: remove, add each at its old address, restore the poses", async () => {
   const w = await world();
   try {
-    const { result, isError } = await replaceType(w.bridge, w.invoke, { fids: [2, 4], type: "ZYAVA", mode: "Standard", exclusive: true }, 400);
+    const { result, isError } = await replaceType(w.bridge, w.invoke, { fids: [2, 4], type: "Generic LED Pixel bar", mode: "Standard", exclusive: true }, 400);
     assert.equal(isError, false, JSON.stringify(result, null, 1));
     assert.deepEqual(w.calls.map((c) => c.name), ["gma3_patch_remove", "gma3_patch_add", "gma3_patch_add", "gma3_place_fixtures"]);
     assert.deepEqual(w.calls[2].args.address, "1.133");
@@ -50,7 +50,7 @@ test("replace type: remove, add each at its old address, restore the poses", asy
 test("replace type: an unknown mode changes nothing; a failed removal adds nothing", async () => {
   const w = await world("gma3_patch_remove");
   try {
-    const bad = await replaceType(w.bridge, w.invoke, { fids: [2], type: "ZYAVA", mode: "Pixel", exclusive: true }, 400);
+    const bad = await replaceType(w.bridge, w.invoke, { fids: [2], type: "Generic LED Pixel bar", mode: "Pixel", exclusive: true }, 400);
     assert.match(String(bad.result.summary), /no mode Pixel/);
     assert.equal(w.calls.length, 0);
     const r = await replaceType(w.bridge, w.invoke, { fids: [2, 4], type: 9, mode: "Standard", exclusive: true }, 400);
