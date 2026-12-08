@@ -58,6 +58,8 @@ import { registerTempoFxTools } from "./tools/tempofx.js";
 import { registerLayout3dTools } from "./tools/layouts3d.js";
 import { registerGdtfUpdateTools } from "./tools/gdtfupdate.js";
 import { registerCameraTools } from "./tools/camera.js";
+import { registerScreenshotTools } from "./tools/screenshot.js";
+import { registerMeasureTools } from "./tools/measure.js";
 import { resolveRefAlias } from "./refalias.js";
 import { commandWarnings, isPatchCommand, sendViaTerminal, terminalAvailable, terminalFeedback } from "./transport.js";
 import { registerTempoSyncTools, resyncPlayback, RESYNC_NOTE } from "./tools/temposync.js";
@@ -806,6 +808,8 @@ registerTempoFxTools(server, toolContext);
 registerLayout3dTools(server, toolContext);
 registerGdtfUpdateTools(server, toolContext);
 registerCameraTools(server, toolContext);
+registerScreenshotTools(server, toolContext);
+registerMeasureTools(server, toolContext);
 
 server.registerResource(
   "cheatsheet",
