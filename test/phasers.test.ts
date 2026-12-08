@@ -48,8 +48,19 @@ test("commands create every step first, then step timing, then phaser layers wit
   assert.deepEqual(effectCommands(e), [
     "Step 1", 'Attribute "Pan" At Relative Physical 20',
     "Step 2", "At Preset 4.4", 'Attribute "Pan" At Absolute Physical -45',
-    "Step 1", "At Acceleration -100", "Step 2", "At Transition 0",
+    // Step 2 writes accel 0 explicitly: left out, it would take step 1's -100.
+    "Step 1", "At Acceleration -100", "Step 2", "At Transition 0", "At Acceleration 0",
     'Set Selection MAtricks "XGroup" 2', "At Speed 30", "At Phase 0 Thru 180", "At Measure 4", "At SpeedMaster 2", "Reset Selection MAtricks", "Step 1",
+  ]);
+});
+
+test("a merge writes every step layer and the phase explicitly (the old phaser's accel/decel and phase stay otherwise)", () => {
+  const e: Effect = { unit: "percent", steps: [{ values: { Dimmer: { absolute: 100 } } }, { values: { Dimmer: { absolute: 0 } }, width: 50 }], phaser: { speedBpm: 120 } };
+  const cmds = effectCommands(e, [], undefined, { explicit: true });
+  assert.deepEqual(cmds.slice(cmds.indexOf("Step 1", 2)), [
+    "Step 1", "At Width 100", "At Transition 100", "At Acceleration 0", "At Deceleration 0",
+    "Step 2", "At Width 50", "At Transition 100", "At Acceleration 0", "At Deceleration 0",
+    "At Speed 120", "At Phase 0 Thru 0", "Step 1",
   ]);
 });
 
@@ -113,6 +124,15 @@ test("physical phaser absolute steps use ascending UI range when DMX Zoom runs b
   assert.deepEqual(check(input).problems, []);
   assert.ok(check({ ...input, steps: [{ absolute: 57.798165082932 }] }).problems.length > 0,
     "the former DMX-directed fraction must not falsely verify");
+});
+
+test("absolute Tilt on a reversed range verifies in either direction (live: +35 degrees stored as 62.96 %)", () => {
+  const effect: Effect = { unit: "physical", steps: [{ values: { Tilt: { absolute: 35 } } }], phaser: {} };
+  const row: Row = { subfixtureIndex: 7, fid: "301", attribute: "Tilt", physicalFrom: 135, physicalTo: -135, stepCount: 1, steps: [{ absolute: 62.962963 }], phaser: { gridPos: 0 } };
+  const check = (r: Row) => verifyBuild({ effect, rows: [r], scope: new Map([[7, "301"]]), implied: new Set(), stepPresets: [] }).problems;
+  assert.deepEqual(check(row), []);
+  assert.deepEqual(check({ ...row, steps: [{ absolute: 37.037037 }] }), []);
+  assert.ok(check({ ...row, steps: [{ absolute: 50 }] }).length > 0, "another value still fails");
 });
 
 test("step presets must be referenced by their step", () => {
@@ -234,7 +254,7 @@ class Console {
 
       if ((m = c.match(/^Fixture (\S+)$/))) { this.selection.push(this.fixtures[m[1]].sf); return { feedback: "OK" }; }
       if ((m = c.match(/^Step (\d+)$/))) { this.step = Number(m[1]); return { feedback: "OK" }; }
-      if ((m = c.match(/^Attribute "(\w+)" At Absolute (-?[\d.]+)$/))) {
+      if ((m = c.match(/^Attribute "(\w+)" At Absolute(?: Percent)? (-?[\d.]+)$/))) {
         for (const sf of this.selection) { const r = this.row(sf, m[1]); r.steps![this.step - 1] = { ...(r.steps![this.step - 1] ?? {}), absolute: Number(m[2]) }; r.stepCount = r.steps!.length; }
         return { feedback: "OK" };
       }
@@ -460,8 +480,8 @@ test("SU-13 commands: overrides after every step exists, on the fixtures they be
   const planned = planEffect(e, 4);
   const cmds = effectCommands(planned.effect, planned.overrides, { all: ["ClearSelection", "Fixture 1 Thru 4"], some: (ms) => ["ClearSelection", ...ms.map((m) => `Fixture ${m + 1}`)] });
   assert.deepEqual(cmds, [
-    "Step 1", 'Attribute "Dimmer" At Absolute 100', "Step 2", 'Attribute "Dimmer" At Absolute 0',
-    "ClearSelection", "Fixture 3", "Fixture 4", "Step 1", 'Attribute "Dimmer" At Absolute 0', "Step 2", 'Attribute "Dimmer" At Absolute 100',
+    "Step 1", 'Attribute "Dimmer" At Absolute Percent 100', "Step 2", 'Attribute "Dimmer" At Absolute Percent 0',
+    "ClearSelection", "Fixture 3", "Fixture 4", "Step 1", 'Attribute "Dimmer" At Absolute Percent 0', "Step 2", 'Attribute "Dimmer" At Absolute Percent 100',
     "ClearSelection", "Fixture 1 Thru 4",
     'Set Selection MAtricks "XShuffle" 5', "At Phase 0 Thru 270", "Reset Selection MAtricks", "Step 1",
   ]);

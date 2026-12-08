@@ -421,9 +421,10 @@ export interface Selector {
  * every step exists, on the fixtures they belong to (fixtures with the same overrides together), and the whole selection
  * is restored before the step timing and the phaser layers, which apply to the selection.
  */
-export function effectCommands(e: Effect, overrides: Override[] = [], select?: Selector): string[] {
+export function effectCommands(e: Effect, overrides: Override[] = [], select?: Selector, o: { explicit?: boolean } = {}): string[] {
   const out: string[] = [];
-  const kw = e.unit === "physical" ? " Physical" : "";
+  // Percent is named: without a value type the console takes the readout, physical degrees for Pan/Tilt (live 2026-12-08).
+  const kw = e.unit === "physical" ? " Physical" : " Percent";
   const write = (attr: string, v: StepValue) => {
     if (v.absolute !== undefined) out.push(`Attribute "${attr}" At Absolute${kw} ${formatValue(v.absolute)}`);
     if (v.relative !== undefined) out.push(`Attribute "${attr}" At Relative${kw} ${formatValue(v.relative)}`);
@@ -456,12 +457,21 @@ export function effectCommands(e: Effect, overrides: Override[] = [], select?: S
     out.push(...select.all);
   }
   // Step timing only after every step exists: a step layer set while the programmer has a single step is ignored.
+  // A layer left out after a step that set it took that step's value (live 2026-12-06: a step after transition 0
+  // read 0), and a merge into a preset that had a phaser on the attribute kept its old accel/decel (2026-12-07). So a
+  // layer is written as its default where an earlier step set it, and every layer of every step when o.explicit.
+  const given = { width: false, transition: false, accel: false, decel: false };
+  const DEF = { width: STEP_DEFAULTS.width, transition: STEP_DEFAULTS.trans, accel: STEP_DEFAULTS.accel, decel: STEP_DEFAULTS.decel };
+  const NAME = { width: "Width", transition: "Transition", accel: "Acceleration", decel: "Deceleration" } as const;
   e.steps.forEach((s, i) => {
     const layers: string[] = [];
-    if (s.width !== undefined) layers.push(`At Width ${formatValue(s.width)}`);
-    if (s.transition !== undefined) layers.push(`At Transition ${formatValue(s.transition)}`);
-    if (s.accel !== undefined) layers.push(`At Acceleration ${formatValue(s.accel)}`);
-    if (s.decel !== undefined) layers.push(`At Deceleration ${formatValue(s.decel)}`);
+    for (const k of ["width", "transition", "accel", "decel"] as const) {
+      const v = s[k];
+      if (v !== undefined) {
+        layers.push(`At ${NAME[k]} ${formatValue(v)}`);
+        if (v !== DEF[k]) given[k] = true;
+      } else if (o.explicit || given[k]) layers.push(`At ${NAME[k]} ${formatValue(DEF[k])}`);
+    }
     if (layers.length) out.push(`Step ${i + 1}`, ...layers);
   });
   const p = e.phaser;
@@ -469,6 +479,7 @@ export function effectCommands(e: Effect, overrides: Override[] = [], select?: S
   if (p.shuffle !== undefined) out.push(`Set Selection MAtricks "XShuffle" ${p.shuffle}`);
   if (p.speedBpm !== undefined) out.push(`At Speed ${formatValue(p.speedBpm)}`);
   if (p.phase) out.push(`At Phase ${formatValue(p.phase.from)} Thru ${formatValue(p.phase.to)}`);
+  else if (o.explicit) out.push("At Phase 0 Thru 0");
   if (p.measure !== undefined) out.push(`At Measure ${formatValue(p.measure)}`);
   if (p.speedMaster !== undefined) out.push(`At SpeedMaster ${p.speedMaster}`);
   if (p.repeat || p.shuffle !== undefined) out.push("Reset Selection MAtricks");
@@ -485,6 +496,23 @@ interface BuildRow extends ProgrammerRow {
   physicalTo?: number | null;
   readout?: string | null;
   phaser?: ProgrammerRow["phaser"] & { gridPosMatricks?: number | null; gridPos?: number | null };
+}
+
+/**
+ * The percent(s) a physical value may read: an absolute Pan/Tilt value on a reversed range (from > to) is accepted in
+ * both directions, because onPC 2.5.1 maps reversed ranges either way: the ascending UI range (Ultra Zoom 50.2 -> 6.6, below) or the
+ * DMX direction (a Tilt of -135..135 reversed: +35 degrees stored as 62.96 %, the ascending mapping predicts 37.04 %,
+ * live 2026-12-08). A forward range has one answer.
+ */
+export function expectedPercents(v: number, kind: "absolute" | "relative", unit: Unit, row: BuildRow): number[] | string {
+  const one = expectedPercent(v, kind, unit, row);
+  if (typeof one === "string") return one;
+  const from = row.physicalFrom;
+  const to = row.physicalTo;
+  // Only Pan/Tilt: Zoom and the other reversed ranges stay strictly ascending (Ultra Zoom, live), so a wrong sign there
+  // still fails the check.
+  if (unit === "physical" && kind === "absolute" && /^(Pan|Tilt)/i.test(String(row.attribute)) && typeof from === "number" && typeof to === "number" && from > to) return [one, round3(100 - one)];
+  return [one];
 }
 
 function expectedPercent(v: number, kind: "absolute" | "relative", unit: Unit, row: BuildRow): number | string {
@@ -633,9 +661,9 @@ export function verifyBuild(input: {
         const v = input.overrideOf?.(sf, i + 1, attr) ?? s.values[attr];
         for (const kind of ["absolute", "relative"] as const) {
           if (v?.[kind] === undefined) continue;
-          const want = expectedPercent(v[kind]!, kind, effect.unit, r);
+          const want = expectedPercents(v[kind]!, kind, effect.unit, r);
           if (typeof want === "string") problems.push(`${where} step ${i + 1}: ${want}`);
-          else if (!near(st[kind], want, VALUE_TOLERANCE)) problems.push(`${where} step ${i + 1}: ${kind} ${formatValue(want)} % expected, ${st[kind] ?? "none"} read`);
+          else if (!want.some((w) => near(st[kind], w, VALUE_TOLERANCE))) problems.push(`${where} step ${i + 1}: ${kind} ${want.map((w) => formatValue(w)).join(" or ")} % expected, ${st[kind] ?? "none"} read`);
         }
         for (const [k, layer] of [["width", "width"], ["transition", "trans"], ["accel", "accel"], ["decel", "decel"]] as const) {
           const want = s[k] ?? STEP_DEFAULTS[layer];
@@ -1119,7 +1147,7 @@ export async function buildPhaser(ctx: ToolContext, raw: BuildArgs): Promise<Ope
               const conflict = phaseStepConflict(planned.effect.phaser, order.length);
               if (conflict) return failed(name, conflict);
               const select = group !== undefined ? ["ClearSelection", "Grid 0/0/0", `Group ${group}`] : ["ClearSelection", ...members.flatMap((m) => [`Grid ${m.x}/0/0`, m.ref])];
-              const commands = effectCommands(planned.effect, planned.overrides, { all: select, some: (ms) => ["ClearSelection", ...ms.map((k) => order[k].ref)] });
+              const commands = effectCommands(planned.effect, planned.overrides, { all: select, some: (ms) => ["ClearSelection", ...ms.map((k) => order[k].ref)] }, { explicit: existing === "merge" });
               plans.set(job, { ...planned, commands, select, stepPresets, implied, members: order });
               return asRead({ name, status: "succeeded", op: "preset.read" });
             } catch (err) {
