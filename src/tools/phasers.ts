@@ -370,10 +370,12 @@ export function invertValue(v: StepValue, unit: Unit): StepValue {
  * and the mirror become per-fixture overrides. Mirror: the fixtures are cut into `wings` equal parts in grid order and
  * every second part gets the chosen attributes inverted (relative and physical values negated, percent 100 - v).
  */
-export function planEffect(e: Effect, n: number): { effect: Effect; overrides: Override[] } {
+export function planEffect(e: Effect, n: number, phaseSlots: number = n): { effect: Effect; overrides: Override[] } {
   const phaser: PhaserLayers = { ...e.phaser };
   if (phaser.phaseStep) {
-    phaser.phase = { from: phaser.phaseStep.from, to: round3(phaser.phaseStep.from + phaser.phaseStep.step * Math.max(0, n - 1)) };
+    // The console spreads the phase over the grid's X positions, not the fixtures: a group whose cells share a column
+    // (ZYAVA glow: blocks of 5) has fewer phase slots than members (live 2026-12-07: a step over 50 cells read chaotic).
+    phaser.phase = { from: phaser.phaseStep.from, to: round3(phaser.phaseStep.from + phaser.phaseStep.step * Math.max(0, phaseSlots - 1)) };
     phaser.phaseFromStep = phaser.phaseStep.step;
     delete phaser.phaseStep;
   }
@@ -568,6 +570,11 @@ export function expectedPhase(phase: { from: number; to: number }, k: number, n:
  */
 export function phaseStepConflict(ph: PhaserLayers, n: number): string | undefined {
   if (ph.phaseFromStep === undefined || !ph.phase || n < 2) return undefined;
+  // With repeat (groups, wings, blocks) the console clipped a run beyond -720..720 (live 2026-12-06: step 180 with
+  // repeat blocks); without repeat a longer run wraps and keeps its phases modulo 360 (the 72-fixture field test).
+  if (ph.repeat && (Math.abs(ph.phase.from) > 720 || Math.abs(ph.phase.to) > 720)) {
+    return `phase step ${formatValue(ph.phaseFromStep)} over ${n} phase positions with repeat makes At Phase ${formatValue(ph.phase.from)} Thru ${formatValue(ph.phase.to)}, beyond -720..720, which the console clips with repeat (the phases then look random); use a smaller step, or build the alternation as two presets in antiphase`;
+  }
   if (ph.phase.from !== 0 || ph.phase.to !== 360 || ph.repeat) return undefined;
   return `phase step ${formatValue(ph.phaseFromStep)} over ${n} fixtures makes At Phase 0 Thru 360, which the console spreads as one even cycle (${formatValue(round3(360 / n))}° apart, so the last fixture does not repeat the first), not ${formatValue(ph.phaseFromStep)}° apart; give phase {from, to} or "spread" for an even cycle, or another step`;
 }
@@ -1108,7 +1115,7 @@ export async function buildPhaser(ctx: ToolContext, raw: BuildArgs): Promise<Ope
               }
               // Everything that depends on the fixture count and order: phase step and spread, mirror, spreads.
               const order = [...members].map((m, i) => ({ m, i })).sort((a, b) => a.m.x - b.m.x || a.i - b.i).map((x) => x.m);
-              const planned = planEffect(effect, order.length);
+              const planned = planEffect(effect, order.length, new Set(order.map((m) => m.x)).size);
               const conflict = phaseStepConflict(planned.effect.phaser, order.length);
               if (conflict) return failed(name, conflict);
               const select = group !== undefined ? ["ClearSelection", "Grid 0/0/0", `Group ${group}`] : ["ClearSelection", ...members.flatMap((m) => [`Grid ${m.x}/0/0`, m.ref])];
