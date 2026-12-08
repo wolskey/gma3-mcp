@@ -52,16 +52,21 @@ async function subfixtures(bridge: Gma3Bridge, ref: string, t: number): Promise<
   return (res.items ?? []).filter((c) => /subfixture/i.test(String(c.class ?? "")));
 }
 
-/** A (sub)fixture down to its deepest subfixtures: [id] when it has none. */
-async function leavesOf(bridge: Gma3Bridge, id: string, ref: string, t: number, depth = 0): Promise<string[]> {
+/**
+ * A (sub)fixture down to its deepest subfixtures: [id] when it has none. Children are listed by "Fixture <id>": the
+ * numeric address of a fixture (14.9.7.1.2.101.1) is not resolvable (live 2026-12-08). A child's No reads "5 (8)" when
+ * it has 8 subfixtures of its own and "1" when it has none, so a leaf costs no further request.
+ */
+async function leavesOf(bridge: Gma3Bridge, id: string, t: number, depth = 0): Promise<string[]> {
   if (depth >= MAX_DEPTH) return [id];
-  const kids = await subfixtures(bridge, ref, t);
+  const kids = await subfixtures(bridge, `Fixture ${id}`, t);
   if (!kids.length) return [id];
   const out: string[] = [];
   for (const k of kids) {
-    const no = String(k.fields?.No ?? "").trim();
-    if (!/^\d+$/.test(no) || !k.addr) throw new Error(`a subfixture of ${id} has no readable number (No ${JSON.stringify(k.fields?.No)})`);
-    out.push(...(await leavesOf(bridge, `${id}.${no}`, k.addr, t, depth + 1)));
+    const m = String(k.fields?.No ?? "").trim().match(/^(\d+)(?:\s*\((\d+)\))?$/);
+    if (!m) throw new Error(`a subfixture of ${id} has no readable number (No ${JSON.stringify(k.fields?.No)})`);
+    const child = `${id}.${m[1]}`;
+    out.push(...(m[2] && Number(m[2]) > 0 ? await leavesOf(bridge, child, t, depth + 1) : [child]));
     if (out.length > MAX_LOOK_IDS) break;
   }
   return out;
@@ -84,7 +89,7 @@ export async function expandTarget(bridge: Gma3Bridge, target: string | number, 
     for (const it of items) {
       const id = String(it.path ?? it.fixture ?? it.fid ?? "").trim();
       if (!id) throw new Error(`a member of Group ${g[1]} has no fixture id (address ${it.addr ?? "?"})`);
-      ids.push(...(mode === "leaves" && it.addr ? await leavesOf(bridge, id, it.addr, t) : [id]));
+      ids.push(...(mode === "leaves" ? await leavesOf(bridge, id, t) : [id]));
     }
     return { target: label, ids };
   }
@@ -93,7 +98,7 @@ export async function expandTarget(bridge: Gma3Bridge, target: string | number, 
   const listed = expandFixtures("target", plain);
   if (mode === "none") return { target: label, ids: listed };
   const ids: string[] = [];
-  for (const id of listed) ids.push(...(await leavesOf(bridge, id, `Fixture ${id}`, t)));
+  for (const id of listed) ids.push(...(await leavesOf(bridge, id, t)));
   return { target: label, ids };
 }
 

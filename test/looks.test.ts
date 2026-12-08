@@ -9,17 +9,14 @@ import { FakeBridge } from "./helpers/fake-bridge.ts";
 async function world() {
   const fake = new FakeBridge();
   const port = await fake.listen();
+  // Children are listed by "Fixture <id>"; No reads "5 (4)" for a subfixture with 4 cells (live onPC 2.5.1).
   const tree: Record<string, Array<{ name: string; class: string; addr: string; fields: { No: string } }>> = {};
-  const sub = (parent: string, addr: string, n: number) => {
-    tree[addr] = Array.from({ length: n }, (_, i) => ({ name: `Cell ${i + 1}`, class: "SubFixture", addr: `${addr}.${i + 1}`, fields: { No: String(i + 1) } }));
-  };
   for (const f of ["101", "102"]) {
     tree[`Fixture ${f}`] = [
-      { name: "Glow", class: "SubFixture", addr: `A${f}.5`, fields: { No: "5" } },
-      { name: "X", class: "SubFixture", addr: `A${f}.6`, fields: { No: "6" } },
+      { name: "Glow", class: "SubFixture", addr: `14.9.${f}.5`, fields: { No: "5 (4)" } },
+      { name: "X", class: "SubFixture", addr: `14.9.${f}.6`, fields: { No: "6" } },
     ];
-    sub(f, `A${f}.5`, 4);
-    tree[`Fixture ${f}.5`] = tree[`A${f}.5`];
+    tree[`Fixture ${f}.5`] = Array.from({ length: 4 }, (_, i) => ({ name: `Cell ${i + 1}`, class: "SubFixture", addr: `14.9.${f}.5.${i + 1}`, fields: { No: String(i + 1) } }));
   }
   fake.on("children", (args) => {
     const items = tree[String(args.ref)] ?? [];
@@ -27,7 +24,7 @@ async function world() {
   });
   fake.on("group.read", (args) => {
     if (args.ref !== "Group 9") throw new Error("no object found");
-    return { count: 2, truncated: false, unreadable: 0, items: [{ path: "101.5", addr: "A101.5" }, { path: "102.5", addr: "A102.5" }] };
+    return { count: 2, truncated: false, unreadable: 0, items: [{ path: "101.5", addr: "14.9.101.5" }, { path: "102.5", addr: "14.9.102.5" }] };
   });
   const bridge = new Gma3Bridge({ host: "127.0.0.1", port, requestTimeoutMs: 400, connectTimeoutMs: 1000 });
   const calls: Array<{ name: string; args: any }> = [];

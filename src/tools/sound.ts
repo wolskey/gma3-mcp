@@ -223,8 +223,12 @@ export async function importSound(bridge: Gma3Bridge, invoke: Invoke | undefined
     }
   }
   if (size > free) {
+    // A file this call converted is not left behind in the sounds folder.
+    if (convert) fs.rmSync(out, { force: true });
+    const monoBytes = mono ? size : wavBytes(true, seconds);
+    const monoHint = mono ? "it is already mono" : monoBytes !== undefined ? (monoBytes <= free ? 'channels "mono" fits' : `mono would still need ${Math.round((monoBytes / 1048576) * 10) / 10} MB`) : 'try channels "mono"';
     const big = [...others].sort((x, y) => (y.bytes ?? 0) - (x.bytes ?? 0)).slice(0, 5).map((s) => `Sound ${s.no} "${s.name}" ${Math.round(((s.bytes ?? 0) / 1048576) * 10) / 10} MB`);
-    return done("failed", `the file has ${Math.round((size / 1048576) * 10) / 10} MB but the Sounds pool has ${Math.round((free / 1048576) * 10) / 10} MB left of its 100 MB limit: the console would create an EMPTY sound. Delete or replace sounds (${big.join(", ")}) or use channels "mono"`);
+    return done("failed", `the file has ${Math.round((size / 1048576) * 10) / 10} MB but the Sounds pool has ${Math.round((free / 1048576) * 10) / 10} MB left of its 100 MB limit: the console would create an EMPTY sound. Delete or replace sounds (${big.join(", ")}); ${monoHint}`);
   }
   // The console imports from its sounds folder.
   if (path.resolve(path.dirname(out)).toLowerCase() !== path.resolve(dir).toLowerCase()) {
