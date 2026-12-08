@@ -94,6 +94,72 @@ Fixtures to another type when `gma3_patch_retype` refuses (other channels or mod
 `gma3_place_fixtures` with the saved poses. Removing fixtures removes their values from groups, presets and cues:
 rebuild them after. The result keeps the previous rows for a manual restore.
 
+## gma3_copy_preset
+
+Copies presets by their content instead of `Copy Preset`: each source is read with `preset.read` (fixture, attribute,
+step count, relative layer, mode), called on its own fixtures in the Preview programmer and stored under the target with
+`gma3_store_preset`'s batch form, then source and copy are compared row by row. One `{source, target}` per preset (no
+ranges). Phaser presets keep their steps (live: 262 rows, 62 fixtures, a 2-step phaser, identical).
+
+## gma3_shift_timecode and gma3_timecode_annotated
+
+`gma3_shift_timecode {timecode, offset_ms, from?, to?, sequences?, preview?}` moves events by writing each event's
+`RawTime` (address `<timecode>.<group>.<track>.<range>.<subtrack>.<index>`) and reading it back; a playing show and a
+move before 0 are refused; `preview` lists every event before/after. `gma3_timecode_annotated {timecode, song?}` lists the
+events in time order with sequence, action, cue name and the song section: `35.000 s – narastanie 1 – seq 20 goto zwrotka 2`.
+
+## gma3_palette and gma3_look_library
+
+A palette file: `{"name", "colors": {"magenta": {"red": 100, "blue": 70}, ...}, "style": {"max_hue_spread": 60,
+"max_color_phase": 180}}`. `gma3_store_look_preset` takes `"color": "magenta"` with `palette` (or `GMA3_PALETTE`) and
+checks the style: the hues of one look within `max_hue_spread` (no rainbow), colour phasers within `max_color_phase`
+(`style: "enforce"` refuses, `"check"` reports, `"off"`).
+
+A look library file: `{"palette": ..., "looks": {"intro": {"parts": [...], "phasers": [...]}, "hook": {...}}}`.
+`gma3_look_library` saves looks (merged), lists them and applies them as presets in another show
+(`start_preset` or `{look: "21.n"}`, `target_map: {"Group 3": "Group 12"}`).
+
+## gma3_build_tempo_effect and gma3_build_accent_track
+
+`gma3_build_tempo_effect {preset, kind: wave|pulse|strobe|chase, song | bpm, beats, group | fixtures, blocks, floor}`
+builds a phaser in the song's BPM with one cycle per `beats`; `blocks n` gives phases `{from: 0, to: 360 - 360/n}` (5 → 0..288),
+not "spread". `gma3_build_accent_track {song, timecode, sequence, main_sequence, fixtures, flash_preset, strobe_preset}`
+puts flashes on rank-3 accents (Goto + Off after 0.12 s) and strobe on drop starts (Off after one beat) into a High
+sequence with a short OffCue fade, OffWhenOverridden No on the main sequence, appended to the timecode as a new track
+group (the sound track stays).
+
+## gma3_layout_fixtures
+
+Rows, arcs, circles, rays and cylinders computed here and written with `gma3_place_fixtures`. `rotation` is the base
+rotation of each fixture (e.g. `{x: -90, y: 0, z: 0}` for a fixture with a long axis standing upright facing the
+audience: a parameter, not tied to a fixture type). Circles and arcs turn the base about Z (`facing` out/in/none); rays
+lie in the vertical plane through the centre, each fixture turned along its ray (`rotation y = base y - (φ + 90)`).
+
+## gma3_gdtf_update
+
+One check of a folder of GDTF builds (`folder`, `type`, optional `mode`, `pattern`): when the newest file differs from
+the one imported last for that type (a state file in the folder), library add → import (`allow_duplicate`) →
+`gma3_patch_retype`, or `gma3_patch_replace_type` when the channels differ → optionally remove the old type. Call it
+again to watch the folder (`gma3 run` in a loop, a scheduler).
+
+## gma3_frame_camera and view layouts
+
+`gma3_frame_camera {camera}` puts a camera (not the system-locked Camera 1) in front of the bounding box of all fixtures
+so the rig fits the field of view. `gma3_store_view {layout: "timecode" | "programming", camera}` writes a ready layout
+(timecode: TC/Sound/Sequence pools, 3D, sequence sheet, masters, timecode editor).
+
+## Diagnostics: gma3_audio_status, gma3_preflight, gma3_screenshot, gma3_measure_effect
+
+- `gma3_audio_status`: the station's audio output (None = silent; it resets after a restart) and whether Windows has
+  the device (names compared despite the console's broken encoding of non-ASCII characters), the sound masters, every
+  sound with exact size (MemoryFootprint; FileSize is rounded to MB), the pool against 100 MB, empty sounds, each
+  timecode's source.
+- `gma3_preflight`: an open dialog, an open patch copy or a command line not at Root, programmer values, a playing
+  timecode. It only reports.
+- `gma3_screenshot`: the onPC window as a PNG image in the result (Windows).
+- `gma3_measure_effect`: the period/BPM of an effect on the DMX output against the expected tempo (needs granted
+  universes: onPC without MA hardware outputs nothing).
+
 ## Fixes in existing tools
 
 | Tool | Was | Now |

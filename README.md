@@ -129,13 +129,21 @@ Tools for what needed workarounds while programming song shows on onPC 2.5.1 ([d
 | `gma3_import_sound` | A song into the Sounds pool: WAV 44.1 kHz/16-bit via ffmpeg, the 100 MB pool limit checked, the empty-sound trap detected |
 | `gma3_store_view` | A user view from a window list, imported and put on a view button |
 | `gma3_patch_replace_type` | Fixtures to another type in place, at the same FIDs and addresses, 3D poses restored |
+| `gma3_copy_preset` | Presets copied by content and compared row by row (instead of `Copy Preset`) |
+| `gma3_shift_timecode`, `gma3_timecode_annotated` | Move timecode events by milliseconds with a preview; events listed with cues and song sections |
+| `gma3_palette`, `gma3_look_library` | A show's colour family with a style check; named looks saved to JSON and applied in another show |
+| `gma3_build_tempo_effect`, `gma3_build_accent_track` | Phasers in the song's BPM; flashes and strobes on accents and drops |
+| `gma3_layout_fixtures`, `gma3_frame_camera` | Rig shapes in 3D (row, arc, circle, rays, cylinder); a camera on the whole rig |
+| `gma3_gdtf_update` | A fixture type updated from the newest GDTF in a folder |
+| `gma3_audio_status`, `gma3_preflight`, `gma3_screenshot`, `gma3_measure_effect` | Why it is silent; what blocks a save; the onPC window as an image; an effect's real speed |
 
 Fixed: `tc_slot "internal"` (-2, not -1), the false TCSlot mismatch in `gma3_set_property`, the false AttributeDefinitions
 isolation failure of the patch tools, `phase {from, step}` on grouped cells, the OffCue reference (`"Sequence N OffCue
 Part 0"`), and a warning on `Copy Preset`.
 
 Terminal and OSC: `gma3_command` runs through MA's terminal client (`via: "terminal"`, no plugin needed) and falls back to
-it when the bridge is down; every tool also runs from a shell with the `gma3` CLI (`gma3 <tool> --json '{...}'`). See
+it when the bridge is down; the plugin is started again over OSC after a LoadShow; every tool also runs from a shell
+with the `gma3` CLI (`gma3 <tool> --json '{...}'`, `gma3 run steps.json --dry-run`). See
 [CLI and transports](docs/cli-and-transports.md).
 
 ## What you can do

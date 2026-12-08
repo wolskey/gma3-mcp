@@ -17,6 +17,17 @@ node dist/cli.js build_song_show --file song.json       # arguments from a file 
 node dist/cli.js store_cues --json '{"sequence":5,"mode":"create","exclusive":true,"cues":[{"cue":1,"fixtures":"Group 9","presets":[{"pool":21,"preset":4}],"fade":0}]}'
 ```
 
+Scripts and dry runs:
+
+```powershell
+node dist/cli.js run song-setup.json              # {"steps": [{"tool": "...", "args": {...}}, ...]} in order
+node dist/cli.js run song-setup.json --dry-run    # preview: true where a tool has it; gma3_command prints its command
+node dist/cli.js store_view --json '{...}' --dry-run
+```
+
+A failed step skips the rest (`--continue` or `"continue_on_error": true` goes on); `"$prev.<path>"` in a step's args
+takes a value from the previous step's result.
+
 `npm link` (or `npm install -g .`) puts it on PATH as `gma3`. Tool names may omit the `gma3_` prefix. `--key value`
 values are parsed as JSON when they are JSON (`--sequence 5`, `--cues '[...]'`), a bare `--flag` is `true`. Output is
 the tool's JSON result (pretty-printed; `--raw` for the text as is). Exit status: 0 success, 1 the tool reported an
@@ -33,6 +44,13 @@ error, 2 a usage error.
 `gma3_command` takes `via: "auto" | "bridge" | "terminal" | "osc"`. `auto` uses the bridge; only when the bridge cannot
 be reached **before** the command was sent does it fall back to the terminal client (when installed), else OSC. A command
 the bridge may already have run is never resent (it could run twice, e.g. a Go+).
+
+### The bridge after LoadShow
+
+Every LoadShow / NewShow unloads the plugin. When a request finds the bridge unreachable before anything was sent, the
+server sends `Plugin "gma3_mcp_bridge"` over OSC (the GUI session), waits 2.5 s and connects once more
+(`GMA3_BRIDGE_AUTOSTART=osc`, the default; `off` disables it; at most once per `GMA3_BRIDGE_AUTOSTART_INTERVAL_MS`, 20 s).
+It never uses the terminal client for that (see below). `gma3_status` shows the attempts (`bridgeAutostart`).
 
 ### The terminal session is a second user session
 

@@ -25,6 +25,9 @@
 | `GMA3_LIBRARY_DIR` | `%ProgramData%\MALightingTechnology\gma3_library` (Windows), `~/MALightingTechnology/gma3_library` | Where `gma3_import_sound` writes WAVs (`media/sounds`) and `gma3_store_view` writes view XML (`userprofiles/views`) |
 | `GMA3_FFMPEG` | `ffmpeg` on PATH | ffmpeg for `gma3_import_sound`'s conversion to WAV 44.1 kHz/16-bit |
 | `GMA3_SONGMAP_DIR` | `~/Tools/songmap/cache` | songmap's cache, where `gma3_build_song_show` finds `song_map.json` by a fragment of the song's name |
+| `GMA3_BRIDGE_AUTOSTART` / `GMA3_BRIDGE_AUTOSTART_INTERVAL_MS` | `osc` / `20000` | Start the plugin over OSC when a request cannot connect (after LoadShow); `off` disables it ([docs](cli-and-transports.md#the-bridge-after-loadshow)) |
+| `GMA3_PALETTE` | *(none)* | Default palette file for colour names in `gma3_store_look_preset` |
+| `GMA3_SCREENSHOT_PROCESS` | `app_gma3` | The process whose window `gma3_screenshot` captures |
 
 ## Tools
 
@@ -46,6 +49,20 @@
 | `gma3_import_sound` | A song into the Sounds pool: WAV 44.1k/16 via ffmpeg, the 100 MB pool limit, the import fallback, an empty sound is a failure ([docs](tools/show-workflows.md#gma3_import_sound)) |
 | `gma3_store_view` | A user view from a window list: XML, Import View Library, read-back, Assign View At ViewButton ([docs](tools/show-workflows.md#gma3_store_view)) |
 | `gma3_patch_replace_type` | Fixtures to another type in place: remove, add at the same FIDs/addresses/names, 3D poses restored ([docs](tools/show-workflows.md#gma3_patch_replace_type)) |
+| `gma3_copy_preset` | Presets copied by content (Preview store, row-by-row comparison) instead of Copy Preset ([docs](tools/show-workflows.md)) |
+| `gma3_shift_timecode` | Move timecode events by an offset (all, a window, some sequences), preview before/after, RawTime read back ([docs](tools/show-workflows.md)) |
+| `gma3_timecode_annotated` | Read-only: timecode events with cue names and song sections ([docs](tools/show-workflows.md)) |
+| `gma3_palette` | A show's colour family file and the style check (no rainbow, small colour phase) ([docs](tools/show-workflows.md)) |
+| `gma3_look_library` | Named looks in a JSON file: save, list, apply as presets in another show ([docs](tools/show-workflows.md)) |
+| `gma3_build_tempo_effect` | A phaser in the song's BPM (wave, pulse, strobe, chase), block phases 0..360-360/n ([docs](tools/show-workflows.md)) |
+| `gma3_build_accent_track` | Flashes on accents and strobe on drops: a High sequence and an appended timecode track ([docs](tools/show-workflows.md)) |
+| `gma3_layout_fixtures` | Row, arc, circle, rays, cylinder with a base rotation, written with gma3_place_fixtures ([docs](tools/show-workflows.md)) |
+| `gma3_gdtf_update` | The newest GDTF in a folder imported and the fixtures moved to it ([docs](tools/show-workflows.md)) |
+| `gma3_frame_camera` | A camera framing the rig's bounding box ([docs](tools/show-workflows.md)) |
+| `gma3_audio_status` | Read-only: why a show is silent (output device, masters, sounds, pool limit, timecode source) ([docs](tools/show-workflows.md)) |
+| `gma3_preflight` | Read-only: what blocks a save or a patch session (dialogs, patch copy, programmer, playing timecode) ([docs](tools/show-workflows.md)) |
+| `gma3_screenshot` | The onPC window as a PNG image (Windows) ([docs](tools/show-workflows.md)) |
+| `gma3_measure_effect` | An effect's period and BPM on the DMX output against the expected tempo ([docs](tools/show-workflows.md)) |
 | `gma3_dump` | Raw `Dump()` text of an object |
 | `gma3_set_property` | `Set()` a property and read it back: plain values (Yes/No, enums, numbers, exact text) are verified, a kept value is an error naming the lock (or saying its state is unknown); references, a macro line's Command and Wait, Tags and reformatted values are returned unverified with the typed tool that checks them |
 | `gma3_playback` | Go+, Go-, Pause, Off, Top, Flash, Load, ReSync, ... on a sequence, executor or tag; reads the playback state back a frame later (for a tag, every tagged sequence) ([docs](tools/live-reads.md), [resync](tools/tempo-sync.md#resync)) |

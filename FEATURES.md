@@ -304,6 +304,20 @@ bridge cannot be reached before sending. Workflow tools still use only the bridg
 - Patch commands are refused on the terminal transport (a second user session: "Multi user access conflict").
 - A command the bridge may already have run is never resent over another transport.
 
+## FR-13 — Fork (wolskey): second round of show tools
+
+**Request:** the next most frequent problems as tools: safe preset copies, timecode shifts, audio diagnostics, a
+pre-save report, the bridge after LoadShow, CLI scripts with dry runs; then look libraries, palettes, tempo effects,
+accent tracks, annotated timecode, 3D layouts, GDTF updates, camera framing, screenshots and effect measurement.
+
+**Rules:** no fixture models in code, defaults, tests or tool descriptions (fixture types, modes, rotations, folders and
+subfixture structure are arguments or read from the show); composite tools call the structured tools; read-only
+tools never close windows or change anything.
+
+**Acceptance criteria:** each tool has unit tests (`test/preset-copy`, `tc-shift`, `diagnostics`, `autostart`,
+`cli-script`, `palette`, `tempo-fx`, `layouts-gdtf`, `camera`, `measure`); the tests never reach a real console
+(`GMA3_BRIDGE_AUTOSTART=off`, no app_terminal in the server tests).
+
 ## Delivery boundary
 
 FR-01 through FR-06 close the principal workflow-convenience gaps without expanding the Lua protocol.
