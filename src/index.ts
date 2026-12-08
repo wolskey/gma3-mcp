@@ -55,6 +55,8 @@ import { registerTimecodeShiftTools } from "./tools/tcshift.js";
 import { registerDiagnosticTools } from "./tools/diagnostics.js";
 import { registerPaletteTools } from "./tools/palette.js";
 import { registerTempoFxTools } from "./tools/tempofx.js";
+import { registerLayout3dTools } from "./tools/layouts3d.js";
+import { registerGdtfUpdateTools } from "./tools/gdtfupdate.js";
 import { resolveRefAlias } from "./refalias.js";
 import { commandWarnings, isPatchCommand, sendViaTerminal, terminalAvailable, terminalFeedback } from "./transport.js";
 import { registerTempoSyncTools, resyncPlayback, RESYNC_NOTE } from "./tools/temposync.js";
@@ -800,6 +802,8 @@ registerTimecodeShiftTools(server, toolContext);
 registerDiagnosticTools(server, toolContext);
 registerPaletteTools(server, toolContext);
 registerTempoFxTools(server, toolContext);
+registerLayout3dTools(server, toolContext);
+registerGdtfUpdateTools(server, toolContext);
 
 server.registerResource(
   "cheatsheet",
