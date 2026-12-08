@@ -19,6 +19,9 @@
 | `GMA3_NET_OUTPUT_IDLE_MS` | `60000` | The listener closes after this long with no call |
 | `GMA3_AFTER_SAVE_HOOK` | *(none)* | Program started after every verified `gma3_save_show`, with the saved show's name (for example to commit show files to git); see [show.md](tools/show.md) |
 | `GMA3_UNDO_GROUPS` / `GMA3_UNDO_EXCLUDE` | off / *(none)* | `1` makes each tool call's commands one console undo group, so one Oops reverts them (bridge 0.55.0). Only commands sent through the bridge's `cmd` op join; property writes, CmdIndirect sends and Lua do not, and `gma3_load_show`, `gma3_save_show` and `gma3_patch_*` are never grouped. While a call runs, an operator's Oops answers "Not possible at the moment". `GMA3_UNDO_EXCLUDE`: more tool names (or `prefix*`) to leave out. `gma3_undo` (bridge 0.56.0) undoes the latest groups after checking they are the console's latest undo steps |
+| `GMA3_TERMINAL` | *(auto-detected)* | MA's terminal client `gma3_<version>/bin/app_terminal.exe` for `gma3_system_monitor` and `gma3_terminal_command`; found below `%ProgramFiles%\MALightingTechnology` (or `GMA3_PROGRAM_DIR`) when unset |
+| `GMA3_SYSMON_HOST` | `GMA3_BRIDGE_HOST` | Default station (IP) for `gma3_system_monitor` and `gma3_terminal_command`; both also take a `host` per call |
+| `GMA3_SYSMON_BUFFER` | `10000` | System Monitor entries kept in memory per station |
 
 ## Tools
 
@@ -33,6 +36,8 @@
 | `gma3_objects` | Resolve a range like `Fixture 1 Thru 20` to objects with property values. Page and executor lists are expanded by the bridge (v0.20.0, [below](#page-and-executor-ranges-plugin-v0200)), and so are preset ranges and `+` lists that name the pool (v0.46.0, [below](#preset-ranges-plugin-v0460)); `truncated: true` when more follow, `compact: true` |
 | `gma3_pool_usage` | Read-only: per pool, the stored count, the used numbers as ranges, optional `[no, name]` pairs and the first free block of a size; preset pools, a page's executors and every page ([below](#pool-usage-and-truncated-listings)) |
 | `gma3_preset_usage`, `gma3_cue_diff`, `gma3_tracking_leaks` | Read-only show analysis over stored cue data: where a preset is used (and the executors that play it) or which cue data points at deleted presets; a per-attribute diff of two cues; candidates for values that keep tracking unintentionally. Bounded scans with coverage and a resume point ([below](#show-analysis-preset-usage-cue-diff-tracking-leaks)) |
+| `gma3_system_monitor` | Read-only: the System Monitor of the local or any networked station (history, then new lines), filtered by severity, text, regex and source, with a `seq` cursor and a server-side wait; no bridge needed ([docs](tools/system-monitor.md)) |
+| `gma3_terminal_command` | Command lines on any station by IP through MA's Cmdline protocol, returning the printed text (List output, feedback): the counterpart of grandMA2 telnet; no bridge needed, not checked or read back ([docs](tools/system-monitor.md#gma3_terminal_command)) |
 | `gma3_dump` | Raw `Dump()` text of an object |
 | `gma3_set_property` | `Set()` a property and read it back: plain values (Yes/No, enums, numbers, exact text) are verified, a kept value is an error naming the lock (or saying its state is unknown); references, a macro line's Command and Wait, Tags and reformatted values are returned unverified with the typed tool that checks them |
 | `gma3_playback` | Go+, Go-, Pause, Off, Top, Flash, Load, ReSync, ... on a sequence, executor or tag; reads the playback state back a frame later (for a tag, every tagged sequence) ([docs](tools/live-reads.md), [resync](tools/tempo-sync.md#resync)) |

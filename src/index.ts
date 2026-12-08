@@ -55,6 +55,8 @@ import { registerWorldFilterTools } from "./tools/worldsfilters.js";
 import { registerMvrTools } from "./tools/mvr.js";
 import { UndoGroups, inToolScope } from "./undo.js";
 import { withProgress } from "./progress.js";
+import { registerSystemMonitorTools } from "./tools/sysmon.js";
+import { registerTerminalTools } from "./tools/terminal.js";
 
 const env = process.env;
 const bridge = new Gma3Bridge({
@@ -744,6 +746,8 @@ registerLayoutTools(server, toolContext);
 registerAgendaTools(server, toolContext);
 registerWorldFilterTools(server, toolContext);
 registerMvrTools(server, toolContext);
+registerSystemMonitorTools(server, toolContext);
+registerTerminalTools(server, toolContext);
 
 server.registerResource(
   "cheatsheet",
