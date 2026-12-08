@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { startHarness, type Harness } from "./helpers/tool-harness.ts";
-import { registerPhaserTools, normalizeMeasure, splitRounds, parseStep, parsePhaser, expandTemplate, effectCommands, expectedPhase, verifyBuild, fingerprint, planEffect, invertValue, summarizePhases, variantOf, sameAngle, gridX, phaseDistributions, phaseStepConflict, type Effect } from "../src/tools/phasers.ts";
+import { registerPhaserTools, splitRounds, parseStep, parsePhaser, expandTemplate, effectCommands, expectedPhase, verifyBuild, fingerprint, planEffect, invertValue, summarizePhases, variantOf, sameAngle, gridX, phaseDistributions, phaseStepConflict, type Effect } from "../src/tools/phasers.ts";
 import type { ProgrammerRow } from "../src/tools/presets.ts";
 import { ValidationError } from "../src/validate.ts";
 import { SILENT } from "./helpers/fake-bridge.ts";
@@ -852,11 +852,6 @@ test("phase step counts the grid's X positions, not the fixtures (cells sharing 
   assert.match(phaseStepConflict(rep, 10) ?? "", /clips with repeat/);
 });
 
-test("measure below 1 repeats the steps in one beat; a template takes phaser overrides", async () => {
-  const e = normalizeMeasure({ unit: "percent", steps: [{ values: { Dimmer: { absolute: 100 } }, width: 25 }, { values: { Dimmer: { absolute: 0 } }, width: 25 }], phaser: { speedBpm: 128, measure: 0.5 }, spreads: [{ attribute: "Dimmer", step: 1, from: 0, to: 100 }] });
-  assert.equal(e.steps.length, 4);
-  assert.equal(e.phaser.measure, 1);
-  assert.deepEqual(e.spreads!.map((s) => s.step), [1, 3]);
-  assert.throws(() => normalizeMeasure({ unit: "percent", steps: [{ values: {} }, { values: {} }], phaser: { measure: 0.3 } }), /1\/k/);
+test("one preset several times in effects is built in rounds, the later ones merged", () => {
   assert.deepEqual(splitRounds([{ preset: "21.1" }, { preset: "21.2" }, { preset: "21.1", existing: "refuse" }]), [[{ preset: "21.1" }, { preset: "21.2" }], [{ preset: "21.1", existing: "merge" }]]);
 });

@@ -175,6 +175,7 @@ export function parsePhaser(raw: unknown): PhaserLayers {
   for (const k of Object.keys(r)) if (!["speed_bpm", "phase", "measure", "speed_master", "repeat", "shuffle"].includes(k)) throw new ValidationError(`phaser.${k} is not a phaser setting (speed_bpm, phase, measure, speed_master, repeat, shuffle)`, "phaser");
   const out: PhaserLayers = {
     speedBpm: num("phaser.speed_bpm", r.speed_bpm, 0.01, 6000),
+    // Below 1 the cycle is shorter than a beat: live 2026-12-08, measure 0.5 stored and read back as 50 (x100).
     measure: num("phaser.measure", r.measure, 1 / 16, 1000),
     speedMaster: r.speed_master === undefined ? undefined : finiteNumber("phaser.speed_master", r.speed_master, { integer: true, min: 1, max: 16 }),
   };
@@ -362,25 +363,6 @@ export function invertValue(v: StepValue, unit: Unit): StepValue {
   return {
     ...(v.absolute !== undefined ? { absolute: unit === "physical" ? -v.absolute : round3(100 - v.absolute) } : {}),
     ...(v.relative !== undefined ? { relative: -v.relative } : {}),
-  };
-}
-
-/**
- * A cycle shorter than one beat (measure 1/k): the console takes measure >= 1 only (live 2026-12-07), so the steps are
- * repeated k times in a cycle of one beat, which runs the same pattern k times per beat. Spreads follow their steps.
- */
-export function normalizeMeasure(e: Effect): Effect {
-  const m = e.phaser.measure;
-  if (m === undefined || m >= 1) return e;
-  const k = Math.round(1 / m);
-  if (Math.abs(k * m - 1) > 1e-6) throw new ValidationError(`phaser.measure below 1 must be 1/k (0.5, 0.25, ...): the steps are repeated k times in one beat; got ${m}`, "phaser.measure");
-  if (e.steps.length * k > MAX_STEPS) throw new ValidationError(`phaser.measure ${m} repeats the ${e.steps.length} steps ${k} times: more than ${MAX_STEPS} steps`, "phaser.measure");
-  const n = e.steps.length;
-  return {
-    ...e,
-    steps: Array.from({ length: k }, () => e.steps.map((st) => ({ ...st, values: { ...st.values } }))).flat(),
-    phaser: { ...e.phaser, measure: 1 },
-    ...(e.spreads ? { spreads: e.spreads.flatMap((sp) => Array.from({ length: k }, (_, j) => ({ ...sp, step: sp.step + j * n }))) } : {}),
   };
 }
 
@@ -985,7 +967,6 @@ function effectJobs(v: Validator, raw: EffectArgs, path: string): Job[] {
   if (!id || !effect) return [];
   const base = { ids, group, mode, existing, onNameTaken, verify: raw.verify !== false } as const;
   if (!variants) return [{ ...base, id, ref: `Preset ${id.pool}.${id.number}`, effect: mirror ? { ...effect, mirror } : effect, name }];
-  if (effect) effect = v.check(() => normalizeMeasure(effect!)) ?? effect;
   const label = name ?? (typeof (raw.template as { type?: unknown } | undefined)?.type === "string" ? String((raw.template as { type: string }).type) : "Effect");
   return variants.map((variant, i) => {
     const n = { pool: id.pool, number: id.number + i };
@@ -1561,7 +1542,7 @@ export const registerPhaserTools: RegisterTools = (server, ctx) => {
       title: "Build a phaser and store it as a preset",
       description:
         "Build a repeatable effect from structured steps and store it into Preset <pool>.<number>, reading every step back. Steps: per attribute an absolute and/or relative value (unit percent, or physical: degrees for Pan/Tilt) or a preset called into the step, plus step timing (width, transition, accel, decel). " +
-        "phaser: fixture distribution (phase {from, to} in degrees over the selection grid, from > to runs the other way; {from, step}: a phase step per fixture, e.g. step 180 between neighbours; \"spread\": 0 -> 360 x (n-1)/n; {from: 0, to: 360} is one even cycle (360/n apart, like \"spread\": the console leaves the end out so the last fixture does not repeat the first), any other range uses both ends (0 -> 270 on 4: 0, 90, 180, 270; other whole cycles such as 0 -> 720 or 360 -> 0 are not established and the check accepts either); repeat {groups|wings|blocks: n} repeats it along X; shuffle: an XShuffle seed that permutes the phases) and playback speed (speed_bpm; measure = the number of beats one phaser cycle lasts at that speed, so the step widths, in percent of a beat, should add up to measure x 100; speed_master 1-16). These three are kept apart in the plan and the result. " +
+        "phaser: fixture distribution (phase {from, to} in degrees over the selection grid, from > to runs the other way; {from, step}: a phase step per fixture, e.g. step 180 between neighbours; \"spread\": 0 -> 360 x (n-1)/n; {from: 0, to: 360} is one even cycle (360/n apart, like \"spread\": the console leaves the end out so the last fixture does not repeat the first), any other range uses both ends (0 -> 270 on 4: 0, 90, 180, 270; other whole cycles such as 0 -> 720 or 360 -> 0 are not established and the check accepts either); repeat {groups|wings|blocks: n} repeats it along X; shuffle: an XShuffle seed that permutes the phases) and playback speed (speed_bpm; measure = the number of beats one phaser cycle lasts at that speed, so the step widths, in percent of a beat, should add up to measure x 100; measure may be below 1 (0.5: two cycles per beat, from 1/16); speed_master 1-16). These three are kept apart in the plan and the result. A template takes phaser too: its speed, measure, phase and repetition override the template's. With existing \"merge\" every step layer (width, transition, accel, decel) and the phase are written explicitly, so an older phaser on the same attribute leaves nothing behind. Percent values are sent as Percent (Pan/Tilt would otherwise be read in degrees). effects naming one preset more than once are built in rounds, the later ones merged into the earlier. " +
         "mirror {attributes, wings (default 2)}: the fixtures (grid order) are cut into wings and every second wing gets those attributes inverted (relative and physical values negated, percent 100 - v), e.g. the second beam's Pan. variants [sync, follow, mirror] build the versions of one effect into consecutive presets from preset, named \"<name> sync|follow|mirror\": sync without a phase spread, follow with the phase (default spread), mirror with the spread mirrored about the centre (wings 2) and Pan (or mirror.attributes) inverted on the second half. " +
         "Templates (instead of steps): dimmer_chase {on, off, speed_bpm, spread}, alternating_colors {colors: [{red, green, blue} or {preset}], x2, speed_bpm, snap}, pan_tilt {pan, tilt (degrees), speed_bpm, spread}: a relative circle around the current position. " +
         "Position shapes in physical degrees around center {pan, tilt}: circle and figure8 (size = radius), cone (tilt held at tilt, pan sweeping a full turn and back), fan (closed on the centre, then open over size degrees of pan from the first fixture to the last), bounce (tilt up and down by size); default 20 BPM. " +
