@@ -357,6 +357,49 @@ test("gma3_patch_add: a foreign change found by the isolation check commits noth
   }
 });
 
+function withAttributeDefinitions(h: any, copyFp: (args: any) => unknown) {
+  const origCols = h.fake.handlerFor("patch.collections")!;
+  h.fake.on("patch.collections", (args: any, req: any) => {
+    const c = origCols(args, req) as any;
+    return { ...c, live: [...c.live, "AttributeDefinitions"], copy: c.copy ? [...c.copy, "AttributeDefinitions"] : false };
+  });
+  const origFp = h.fake.handlerFor("patch.fingerprint")!;
+  h.fake.on("patch.fingerprint", (args: any, req: any) => {
+    if (args.collection !== "AttributeDefinitions") return origFp(args, req);
+    if (args.side === "live") return { objects: 40, hash: 11, complete: true, done: true };
+    return copyFp(args);
+  });
+}
+
+test("gma3_patch_add: attribute definitions the console appended to the copy are not a foreign change (commits)", async () => {
+  const { h, w, ops } = await setup();
+  try {
+    // The copy has 3 more attribute definitions; its first 40 equal the live ones (onPC 2.5.1, 2026-12-06).
+    withAttributeDefinitions(h, (args) => (args.prefixOfLive ? { objects: 40, hash: 11, complete: true, done: true } : { objects: 43, hash: 99, complete: true, done: true }));
+    const { result } = await h.callJson("gma3_patch_add", { type: 6, mode: 3, fid: 901, address: "2.001", exclusive: true });
+    assert.equal(result.outcome, "succeeded", JSON.stringify(result, null, 2));
+    const iso = result.steps.find((s: any) => s.name === "isolation_check");
+    assert.deepEqual(iso.detail.appendedInCopy, ["AttributeDefinitions"]);
+    assert.ok(ops().includes("patch.commit"));
+    assert.ok(w.live.some((x) => x.fid === 901));
+  } finally {
+    await h.close();
+  }
+});
+
+test("gma3_patch_add: a changed existing attribute definition still fails the isolation check", async () => {
+  const { h, ops } = await setup();
+  try {
+    withAttributeDefinitions(h, () => ({ objects: 40, hash: 12, complete: true, done: true }));
+    const { result } = await h.callJson("gma3_patch_add", { type: 6, mode: 3, fid: 901, address: "2.001", exclusive: true });
+    assert.equal(result.outcome, "failed");
+    assert.match(result.summary, /AttributeDefinitions/);
+    assert.ok(!ops().includes("patch.commit"));
+  } finally {
+    await h.close();
+  }
+});
+
 test("gma3_patch_add: a commit without a reply is unknown", async () => {
   const { h, w } = await setup();
   try {

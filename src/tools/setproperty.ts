@@ -59,9 +59,14 @@ export function comparePlain(got: unknown, want: string | number | boolean, prop
   const w = String(want).trim();
   if (typeof want === "number" || /^-?\d+(\.\d+)?$/.test(w)) {
     const n = Number(w);
-    if (typeof raw === "number") return Math.abs(raw - n) < 1e-6 ? "match" : "differs";
     // "2.500" for 2.5, "60.00 BPM" for 60.
     const m = a.trim().match(/^(-?\d+(?:\.\d+)?)\s*([a-z%°]*)$/i);
+    if (typeof raw === "number") {
+      if (Math.abs(raw - n) < 1e-6) return "match";
+      // A negative integer can come back raw in its unsigned form (TCSlot -2 Internal reads "-2" as text, onPC 2.5.1).
+      if (Number.isInteger(n) && n < 0 && [2 ** 8, 2 ** 16, 2 ** 32].some((w) => raw === n + w)) return "match";
+      return "differs";
+    }
     if (!m) return "reformatted";
     if (Math.abs(Number(m[1]) - n) < 1e-6) return "match";
     return m[2] ? "reformatted" : "differs";

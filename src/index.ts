@@ -43,6 +43,7 @@ import { registerOscTools } from "./tools/osc.js";
 import { registerShowTools } from "./tools/show.js";
 import { registerTagTools, tagPlayback, tagTarget } from "./tools/tags.js";
 import { setPropertyChecked } from "./tools/setproperty.js";
+import { toolRegistry } from "./registry.js";
 import { registerTempoSyncTools, resyncPlayback, RESYNC_NOTE } from "./tools/temposync.js";
 import { annotatePlayback, readTargetState, registerLiveStateTools, stateAfterFrame } from "./tools/livestate.js";
 import { registerPoolUsageTools, shapeListing } from "./tools/poolusage.js";
@@ -93,10 +94,15 @@ const server = new McpServer(
 // named after the tool call it covers and excluded tools can be recognised, and in the call's progress scope.
 {
   const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
-  (server as unknown as { registerTool: (...a: unknown[]) => unknown }).registerTool = (name: unknown, config: unknown, handler: unknown) =>
-    register(name, config, (...args: unknown[]) =>
+  (server as unknown as { registerTool: (...a: unknown[]) => unknown }).registerTool = (name: unknown, config: unknown, handler: unknown) => {
+    const wrapped = (...args: unknown[]) =>
       // The SDK passes the request's `extra` last: its progressToken turns on progress notifications (src/progress.ts).
-      inToolScope(String(name), () => withProgress(args[args.length - 1], () => (handler as (...a: unknown[]) => unknown)(...args))));
+      inToolScope(String(name), () => withProgress(args[args.length - 1], () => (handler as (...a: unknown[]) => unknown)(...args)));
+    // The same handler for composite tools and the CLI (src/registry.ts).
+    const c = (config ?? {}) as { title?: string; description?: string; inputSchema?: unknown };
+    toolRegistry.add({ name: String(name), title: c.title, description: c.description, inputSchema: c.inputSchema, handler: wrapped });
+    return register(name, config, wrapped);
+  };
 }
 
 // Arbitrary Lua execution is a separately gated capability. The console-side switch (the plugin's
@@ -121,6 +127,7 @@ const toolContext: ToolContext = {
   osc: oscOptions,
   oscCommand: osc,
   keystroke: new KeystrokeSender(),
+  invoke: toolRegistry.invoke,
 };
 
 type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
@@ -763,6 +770,8 @@ server.registerResource(
 // ---------------------------------------------------------------------------
 
 async function main() {
+  // The terminal CLI (src/cli.ts) imports this module for the registered tools and runs one tool in-process.
+  if ((globalThis as { __GMA3_CLI__?: boolean }).__GMA3_CLI__) return;
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error(`gma3-mcp started (bridge ${bridge.description}, osc ${osc.description}, gma3_lua tool ${allowLuaTool ? "registered" : "disabled by GMA3_ALLOW_LUA"})`);

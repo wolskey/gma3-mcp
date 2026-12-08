@@ -18,7 +18,7 @@
  *   - Token: Go+, Go-, Goto (CueDestination), On, Off, Toggle, Top, Pause, Kill, Flash / Temp with Status On (press) and Off
  *     (release, named "Flash(Release)"). An unknown token is silently ignored.
  *   - `Go Timecode N` plays from the cursor, `Off` stops (by default keeping the playbacks it started), `Top` rewinds;
- *     writing Cursor seeks. LoopMode Loop (the default) repeats, Off stops at the end. TCSlot -1 is internal, 0..15 slots 1-16.
+ *     writing Cursor seeks. LoopMode Loop (the default) repeats, Off stops at the end. TCSlot -2 is internal, -1 "Link Selected", 0..15 slots 1-16 (onPC 2.5.1: -1 is NOT internal).
  *   - Deleting a track's target removes the track's command subtrack with its events; the track stays, without a target.
  */
 import { progressSteps } from "../progress.js";
@@ -265,10 +265,13 @@ export async function readTimecode(bridge: Gma3Bridge, n: number, t: number): Pr
 }
 
 export function tcSlotOf(v: unknown): { source: "internal" | "selected" | "slot"; slot?: number } | null {
-  const n = Number(String(v ?? "").trim());
-  if (!Number.isInteger(n)) return null;
-  if (n === -1) return { source: "internal" };
-  if (n === -2) return { source: "selected" };
+  const t = String(v ?? "").trim();
+  if (/^internal$/i.test(t)) return { source: "internal" };
+  if (/^link ?selected$/i.test(t)) return { source: "selected" };
+  const n = Number(t);
+  if (t === "" || !Number.isInteger(n)) return null;
+  if (n === -2) return { source: "internal" };
+  if (n === -1) return { source: "selected" };
   if (n >= 0 && n <= 15) return { source: "slot", slot: n + 1 };
   return null;
 }
@@ -378,7 +381,7 @@ export function parseSettings(raw: unknown): Settings {
   }
   if (r.loop_count !== undefined) out.LoopCount = String(finiteNumber("settings.loop_count", r.loop_count, { integer: true, min: 0, max: 1000 }));
   if (r.tc_slot !== undefined) {
-    if (r.tc_slot === "internal") out.TCSlot = "-1";
+    if (r.tc_slot === "internal") out.TCSlot = "-2";
     else out.TCSlot = String(finiteNumber("settings.tc_slot", r.tc_slot, { integer: true, min: 1, max: 16 })! - 1);
   }
   if (r.switch_off !== undefined) {

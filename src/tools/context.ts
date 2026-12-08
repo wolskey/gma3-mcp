@@ -5,6 +5,7 @@ import type { UndoGroups } from "../undo.js";
 import type { OscOptions } from "../osc.js";
 import type { OperationResult, ToolResult } from "../results.js";
 import { toToolResult } from "../results.js";
+import type { Invoke } from "../registry.js";
 
 /** What every tool module gets from index.ts. */
 export interface ToolContext {
@@ -23,6 +24,8 @@ export interface ToolContext {
   oscCommand?: { sendCommand(command: string): Promise<void>; readonly description: string };
   /** Types a command into onPC on this Mac (src/keystroke.ts): gma3_load_show's restart without OSC. */
   keystroke?: { available(): Promise<boolean>; sendCommand(command: string): Promise<void>; readonly description: string };
+  /** Calls another registered tool with its own checks and read-back (src/registry.ts); composite tools use it. */
+  invoke?: Invoke;
 }
 
 export type RegisterTools = (server: McpServer, ctx: ToolContext) => void;

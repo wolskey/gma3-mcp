@@ -23,7 +23,9 @@ test("times: seconds, clock text, frames at a rate; rounding to 1/16777216 s", (
   assert.equal(displaySeconds("1.60"), 1.6);
   assert.equal(displaySeconds("1h00m00.00"), 3600);
   assert.equal(displaySeconds("x"), null);
-  assert.deepEqual(tcSlotOf("-1"), { source: "internal" });
+  assert.deepEqual(tcSlotOf("-2"), { source: "internal" });
+  assert.deepEqual(tcSlotOf("-1"), { source: "selected" });
+  assert.deepEqual(tcSlotOf("Internal"), { source: "internal" });
   assert.deepEqual(tcSlotOf("0"), { source: "slot", slot: 1 });
 });
 
@@ -66,7 +68,7 @@ class Console {
     this.seqs.set(n, { cues, cue: null, active: false });
   }
   show(n: number): FShow {
-    const s: FShow = { name: `Timecode ${n}`, groups: [], settings: { LoopMode: "Loop", TCSlot: "-1", SwitchOff: "Keep Playbacks", AssertPrevEvents: "Yes", Lock: "" }, cursor: 0, applied: 0 };
+    const s: FShow = { name: `Timecode ${n}`, groups: [], settings: { LoopMode: "Loop", TCSlot: "-2", SwitchOff: "Keep Playbacks", AssertPrevEvents: "Yes", Lock: "" }, cursor: 0, applied: 0 };
     this.shows.set(n, s);
     return s;
   }
@@ -229,7 +231,7 @@ test("create builds the group, the tracks, targets and events in time order, ver
   const s = con.shows.get(901)!;
   assert.deepEqual(s.groups[0][0].events.map((e) => [e.raw, e.token]), [[toRaw(0.3), "Go+"], [toRaw(0.6), "Go+"], [toRaw(0.8), "Goto"], [toRaw(1), "Off"]]);
   assert.deepEqual(s.groups[0][1].events.map((e) => [e.token, e.status]), [["Flash", "On"], ["Flash", "Off"]]);
-  assert.deepEqual([s.name, s.settings.LoopMode, s.settings.TCSlot, s.settings.SwitchOff], ["Opening", "Off", "-1", "Playbacks Off"]);
+  assert.deepEqual([s.name, s.settings.LoopMode, s.settings.TCSlot, s.settings.SwitchOff], ["Opening", "Off", "-2", "Playbacks Off"]);
   assert.deepEqual(result.show.tracks[0].events.map((e: any) => e.time), ["0:00:00:08", "0:00:00:15", "0:00:00:20", "0:00:01:00"]);
 });
 

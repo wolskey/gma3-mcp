@@ -254,6 +254,9 @@ test("comparePlain: Yes/No only on a Yes/No property, numbers by raw value or nu
   assert.equal(comparePlain("60.00 BPM", 60), "match");
   assert.equal(comparePlain("1.000000", 60, "SpeedFromX", 60), "match");
   assert.equal(comparePlain("1.000000", 1, "SpeedFromX", 60), "differs");
+  // TCSlot -2 shows "-2" while the raw value differs (onPC 2.5.1): the exact number text is a match.
+  assert.equal(comparePlain("-2", "-2", "TCSlot", 4294967294), "match");
+  assert.equal(comparePlain("-1", "-2", "TCSlot", 4294967295), "differs");
   assert.equal(comparePlain("1h00m00.00", 3600), "reformatted");
   assert.equal(comparePlain("5.000", 10), "differs");
   assert.equal(comparePlain("5.00 BPM", 10), "reformatted");

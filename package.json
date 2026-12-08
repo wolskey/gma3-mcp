@@ -4,7 +4,8 @@
   "description": "MCP server for grandMA3 onPC: command line, Lua, and show data access via an in-console Lua bridge plugin",
   "type": "module",
   "bin": {
-    "gma3-mcp": "dist/index.js"
+    "gma3-mcp": "dist/index.js",
+    "gma3": "dist/cli.js"
   },
   "files": [
     "dist",
@@ -22,7 +23,8 @@
     "coverage:lcov": "mkdir -p coverage && node --import tsx --enable-source-maps --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info test/*.test.ts",
     "install-plugin": "sh scripts/install-plugin.sh",
     "test:live": "node --import tsx --test --test-concurrency=1 'test/live/*.live.ts'",
-    "ci": "npm run build && npm test"
+    "ci": "npm run build && npm test",
+    "cli": "node dist/cli.js"
   },
   "engines": {
     "node": ">=24"

@@ -338,6 +338,7 @@ async function fingerprints(bridge: Gma3Bridge, iso: IsolationSpec, t: number): 
   let complete = true;
   const reasons: string[] = [];
   const parts: Record<string, number> = {};
+  const appended: string[] = [];
   if (JSON.stringify(cols.live) !== JSON.stringify(cols.copy)) mismatched.push(`collections differ: live ${cols.live.join(", ")} / copy ${cols.copy.join(", ")}`);
   const st = iso.stages;
   const stageArgs = (exclude: number[] | undefined, bare: number[] | undefined) => ({ ...(exclude?.length ? { excludeStages: exclude } : {}), ...(bare?.length ? { bareStages: bare } : {}) });
@@ -353,10 +354,24 @@ async function fingerprints(bridge: Gma3Bridge, iso: IsolationSpec, t: number): 
     if (!live.complete || !copy.complete) {
       complete = false;
       reasons.push(`${collection}: ${live.reason ?? copy.reason ?? "incomplete"}`);
-    } else if (live.objects !== copy.objects || live.hash !== copy.hash) mismatched.push(collection);
+    } else if (live.objects !== copy.objects || live.hash !== copy.hash) {
+      // onPC 2.5.1 appends attribute definitions to the copy itself when a session adds or imports fixtures into a
+      // show that lacked them (live 2026-12-06: patch_import, patch_add and patch_remove failed here, and the
+      // operator's ChangeDestination Root committed a correct patch). Appended entries are not someone else's change
+      // to the existing ones: compare again with the copy's appended entries left out; only an edit of an existing
+      // entry still fails.
+      if (collection === "AttributeDefinitions" && !prefix) {
+        const again = await fingerprintSide(bridge, { side: "copy", collection, excludeFids, ...positions, prefixOfLive: true }, ft);
+        if (again.complete && again.objects === live.objects && again.hash === live.hash) {
+          appended.push(collection);
+          continue;
+        }
+      }
+      mismatched.push(collection);
+    }
   }
   const leftOut = { ...(st ? { stages: st } : {}), ...(iso.prefixOfLive ? { prefixOfLive: true } : {}), ...(iso.excludeGuidsLive?.length ? { excludeGuidsLive: iso.excludeGuidsLive } : {}), ...(iso.excludeTypesLive?.length ? { excludeTypesLive: iso.excludeTypesLive } : {}), ...(iso.fixturePositions === false ? { fixturePositions: false } : {}) };
-  return { equal: complete && mismatched.length === 0, complete, mismatched, detail: { collections: cols.live, excludeFids, ...leftOut, ...(Object.keys(parts).length ? { requests: parts } : {}), ...(reasons.length ? { incomplete: reasons } : {}) } };
+  return { equal: complete && mismatched.length === 0, complete, mismatched, detail: { collections: cols.live, excludeFids, ...leftOut, ...(Object.keys(parts).length ? { requests: parts } : {}), ...(reasons.length ? { incomplete: reasons } : {}), ...(appended.length ? { appendedInCopy: appended, appendedNote: "the console appended entries to these collections in the copy (new attribute definitions); existing entries are unchanged" } : {}) } };
 }
 
 async function isolationStep(bridge: Gma3Bridge, iso: IsolationSpec, t: number): Promise<StepResult> {
