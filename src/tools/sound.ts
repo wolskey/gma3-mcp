@@ -115,11 +115,12 @@ export interface PoolSound {
 
 /** The Sounds pool with sizes and durations. */
 export async function readSoundPool(bridge: Gma3Bridge, t: number): Promise<PoolSound[]> {
-  const res = (await bridge.request("children", { ref: "ShowData.MediaPools.Sounds", fields: ["No", "FileSize", "Duration"], limit: 2000 }, t)) as { items?: Array<{ name?: string; index?: number; fields?: Record<string, unknown> }> };
+  // FileSize is rounded to whole MB ("33MB"); MemoryFootprint is the exact byte count (live 2026-12-08).
+  const res = (await bridge.request("children", { ref: "ShowData.MediaPools.Sounds", fields: ["No", "FileSize", "MemoryFootprint", "Duration"], limit: 2000 }, t)) as { items?: Array<{ name?: string; index?: number; fields?: Record<string, unknown> }> };
   return (res.items ?? []).map((it) => ({
     no: Number(it.fields?.No ?? it.index),
     name: String(it.name ?? ""),
-    bytes: parseFileSize(it.fields?.FileSize),
+    bytes: parseFileSize(it.fields?.FileSize) === 0 ? 0 : (parseFileSize(it.fields?.MemoryFootprint) ?? parseFileSize(it.fields?.FileSize)),
     duration: parseDuration(it.fields?.Duration),
   }));
 }

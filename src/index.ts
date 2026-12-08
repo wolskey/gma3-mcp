@@ -51,6 +51,7 @@ import { registerReplaceTypeTools } from "./tools/replacetype.js";
 import { registerSongShowTools } from "./tools/songshow.js";
 import { registerPresetCopyTools } from "./tools/presetcopy.js";
 import { registerTimecodeShiftTools } from "./tools/tcshift.js";
+import { registerDiagnosticTools } from "./tools/diagnostics.js";
 import { resolveRefAlias } from "./refalias.js";
 import { commandWarnings, isPatchCommand, sendViaTerminal, terminalAvailable, terminalFeedback } from "./transport.js";
 import { registerTempoSyncTools, resyncPlayback, RESYNC_NOTE } from "./tools/temposync.js";
@@ -785,6 +786,7 @@ registerReplaceTypeTools(server, toolContext);
 registerSongShowTools(server, toolContext);
 registerPresetCopyTools(server, toolContext);
 registerTimecodeShiftTools(server, toolContext);
+registerDiagnosticTools(server, toolContext);
 
 server.registerResource(
   "cheatsheet",
