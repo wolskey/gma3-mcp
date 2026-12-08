@@ -30,6 +30,13 @@ test("coverage summarises cooked and uncooked attributes per fixture", () => {
   assert.deepEqual(c.uncooked, [{ fixture: "401", attributes: ["Dimmer"] }]);
 });
 
+test("a cook on a selected parent subfixture lands on its cells: not strays, and the parent's pairs are covered", () => {
+  const cell = (sf: number, fixture: string) => ({ fixture, sfIndex: sf, attribute: "Dimmer", value: 100, cooked: true });
+  const expected = { pairs: new Set(["50|Dimmer"]), touched: new Set([50]), unpredicted: 0, uncertain: new Set<number>(), unknownReach: false, fixtureOf: new Map([[50, "101.2"]]) };
+  assert.deepEqual(verifyCoverage({ rows: [cell(51, "101.2.1"), cell(52, "101.2.2")], expected, mode: "merge", before: [] }), []);
+  assert.match(verifyCoverage({ rows: [cell(51, "101.2.1"), cell(70, "101.20.1")], expected, mode: "merge", before: [] }).join(), /no line selects: 101\.20\.1/, "101.20 is not a cell of 101.2");
+});
+
 test("coverage verification per cook option", () => {
   const row = (sf: number, attribute: string, cooked: boolean, value = 100) => ({ fixture: String(sf), sfIndex: sf, attribute, value, cooked });
   const expected = { pairs: new Set(["1|R", "2|R"]), touched: new Set([1, 2]), unpredicted: 0, uncertain: new Set<number>(), unknownReach: false };

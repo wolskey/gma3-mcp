@@ -269,6 +269,8 @@ interface Expected {
   /** Subfixtures lines with unpredicted coverage may write to; `unknownReach` when even that is not known. */
   uncertain: Set<number>;
   unknownReach: boolean;
+  /** The selected members' fixture ids by subfixture index: a cook on a parent ("101.2") writes its cells ("101.2.3"). */
+  fixtureOf?: Map<number, string>;
 }
 
 /**
@@ -277,7 +279,7 @@ interface Expected {
  * row). Lines with a filter or a phaser recipe are not predicted.
  */
 export async function analyzeLines(bridge: Gma3Bridge, lines: Line[], t: number, groups: Map<number, GroupInfo>, presetCache: Map<string, PresetRead | null>): Promise<{ reports: LineReport[]; expected: Expected; dependencyNotes: string[] }> {
-  const expected: Expected = { pairs: new Set(), touched: new Set(), unpredicted: 0, uncertain: new Set(), unknownReach: false };
+  const expected: Expected = { pairs: new Set(), touched: new Set(), unpredicted: 0, uncertain: new Set(), unknownReach: false, fixtureOf: new Map() };
   const dependencyNotes: string[] = [];
   const reports: LineReport[] = [];
   for (const l of lines) {
@@ -302,7 +304,10 @@ export async function analyzeLines(bridge: Gma3Bridge, lines: Line[], t: number,
       if (g.unreadable) rep.problems.push(`Group ${l.selection.group} has ${g.unreadable} unreadable item(s)`);
       if (g.truncated) rep.problems.push(`Group ${l.selection.group} was not read completely`);
       rep.members = g.members.map((m) => m.fixture);
-      for (const m of g.members) expected.touched.add(m.sfIndex);
+      for (const m of g.members) {
+        expected.touched.add(m.sfIndex);
+        if (m.fixture) expected.fixtureOf!.set(m.sfIndex, String(m.fixture));
+      }
       // Fixtures the read could not identify are reached too: nothing about the target is known to be safe.
       if (g.unreadable || g.truncated) { expected.unknownReach = true; expected.unpredicted++; rep.notPredicted = `Group ${l.selection.group} was not read completely; its reach is unknown`; }
     }
@@ -371,12 +376,23 @@ export function verifyCoverage(input: { rows: Array<PresetRow & { cooked?: boole
     if (cooked.length) out.push(`${cooked.length} cooked value(s) remain after Remove`);
   } else {
     const have = new Set(cooked.map(key));
+    // A selected parent subfixture ("101.2") is cooked on its cells ("101.2.1" ...): live 2026-12-08, the values were
+    // right and the check named the cells as strays. Cells of a selected member count as that member.
+    const parents = [...(input.expected.fixtureOf ?? new Map()).entries()];
+    const parentOf = (fixture: unknown): number | undefined => {
+      const f = String(fixture ?? "");
+      return parents.find(([, id]) => f.startsWith(`${id}.`))?.[0];
+    };
+    for (const r of cooked) {
+      const p = parentOf(r.fixture);
+      if (p !== undefined) have.add(`${p}|${r.attribute}`);
+    }
     const missing = [...input.expected.pairs].filter((k) => !have.has(k));
     // Merge low priority keeps an uncooked value on the recipe's own fixture and attribute: not a gap.
     const uncookedKeys = new Set(input.rows.filter((r) => !r.cooked).map(key));
     const realMissing = missing.filter((k) => !(input.mode === "merge_low_priority" && uncookedKeys.has(k)));
     if (realMissing.length) out.push(`expected cooked values missing: ${realMissing.slice(0, 8).join(", ")}${realMissing.length > 8 ? ` and ${realMissing.length - 8} more` : ""} (subfixture|attribute)`);
-    const stray = input.expected.unknownReach ? [] : cooked.filter((r) => typeof r.sfIndex === "number" && !input.expected.touched.has(r.sfIndex));
+    const stray = input.expected.unknownReach ? [] : cooked.filter((r) => typeof r.sfIndex === "number" && !input.expected.touched.has(r.sfIndex) && parentOf(r.fixture) === undefined);
     if (stray.length) out.push(`cooked values on fixtures no line selects: ${[...new Set(stray.map((r) => r.fixture))].join(", ")}`);
   }
   // Uncooked data: kept by merge_low_priority and remove; merge may replace it only where the recipe writes; overwrite deletes it.
