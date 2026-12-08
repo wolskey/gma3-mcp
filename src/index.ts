@@ -44,6 +44,7 @@ import { registerShowTools } from "./tools/show.js";
 import { registerTagTools, tagPlayback, tagTarget } from "./tools/tags.js";
 import { setPropertyChecked } from "./tools/setproperty.js";
 import { toolRegistry } from "./registry.js";
+import { autostartMode, makeAutostart } from "./autostart.js";
 import { registerLookTools } from "./tools/looks.js";
 import { registerSoundTools } from "./tools/sound.js";
 import { registerViewTools } from "./tools/views.js";
@@ -70,10 +71,17 @@ import { registerSystemMonitorTools } from "./tools/sysmon.js";
 import { registerTerminalTools } from "./tools/terminal.js";
 
 const env = process.env;
+// After a LoadShow the plugin is gone: a request that cannot connect starts it over OSC once (src/autostart.ts).
+const autostart = makeAutostart({
+  mode: autostartMode(env),
+  send: (command) => osc.sendCommand(command),
+  minIntervalMs: Number(env.GMA3_BRIDGE_AUTOSTART_INTERVAL_MS ?? 20000),
+});
 const bridge = new Gma3Bridge({
   host: env.GMA3_BRIDGE_HOST ?? "127.0.0.1",
   port: Number(env.GMA3_BRIDGE_PORT ?? 9800),
   requestTimeoutMs: Number(env.GMA3_BRIDGE_TIMEOUT_MS ?? 15000),
+  onUnreachable: autostart.hook,
 });
 const oscOptions = {
   host: env.GMA3_OSC_HOST ?? "127.0.0.1",
@@ -194,6 +202,7 @@ server.registerTool(
       server: { version: "0.1.0", build: { ...serverBuild.check(), stamp: serverBuild.running } },
       bridge: { address: bridge.description, connected: false },
       osc: { address: osc.description },
+      bridgeAutostart: autostart.state,
       help: { dir: helpDir(), version: helpVersion() },
     };
     try {

@@ -14,6 +14,10 @@ export async function startMcpServer(env: Record<string, string>): Promise<Clien
   Object.assign(full, {
     GMA3_HELP_DIR: path.join(repoRoot, "test", "no-such-manual"),
     GMA3_INSTALL_DIR: path.join(repoRoot, "test", "no-such-install"),
+    // The servers under test never start a plugin over OSC by themselves (src/autostart.ts).
+    GMA3_BRIDGE_AUTOSTART: "off",
+    // ... and never reach a real console through MA's terminal client (src/transport.ts).
+    GMA3_TERMINAL: path.join(repoRoot, "test", "no-such-app_terminal"),
     ...env,
   });
   const transport = new StdioClientTransport({ command: process.execPath, args: ["--import", "tsx", "src/index.ts"], cwd: repoRoot, env: full, stderr: "pipe" });

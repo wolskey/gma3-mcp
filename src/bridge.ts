@@ -15,6 +15,11 @@ export interface BridgeOptions {
    * loop through their timers. Used by test runners so a process exits once its tests are done.
    */
   unref?: boolean;
+  /**
+   * Called once when a request finds the bridge unreachable before anything was sent (e.g. a LoadShow unloaded the
+   * plugin): it may start the plugin (OSC) and resolve true to have the request tried once more on a new connection.
+   */
+  onUnreachable?: (op: string) => Promise<boolean>;
 }
 
 interface Pending {
@@ -196,7 +201,13 @@ export class Gma3Bridge {
   }
 
   async request<T = unknown>(op: string, args: Record<string, unknown> = {}, timeoutMs?: number): Promise<T> {
-    await this.connect();
+    try {
+      await this.connect();
+    } catch (err) {
+      // Nothing was sent: a restart hook may bring the plugin back, then one more connect.
+      if (!(err instanceof BridgeUnreachableError) || !this.opts.onUnreachable || !(await this.opts.onUnreachable(op).catch(() => false))) throw err;
+      await this.connect();
+    }
     const sock = this.socket;
     if (!sock) throw new BridgeUnreachableError("not connected", op);
     const id = String(this.nextId++);

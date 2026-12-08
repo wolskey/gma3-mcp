@@ -75,6 +75,9 @@ async function startServer(extraEnv: Record<string, string> = {}): Promise<Clien
     GMA3_OSC_PORT: String(oscPort),
     GMA3_HELP_DIR: path.join(root, "test", "no-such-manual"),
     GMA3_INSTALL_DIR: path.join(root, "test", "no-such-install"),
+    // Never a real console: no plugin start over OSC, no terminal client (src/autostart.ts, src/transport.ts).
+    GMA3_BRIDGE_AUTOSTART: "off",
+    GMA3_TERMINAL: path.join(root, "test", "no-such-app_terminal"),
     ...extraEnv,
   });
   const transport = new StdioClientTransport({ command: process.execPath, args: ["--import", "tsx", "src/index.ts"], cwd: root, env, stderr: "pipe" });

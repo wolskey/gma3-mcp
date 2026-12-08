@@ -92,8 +92,8 @@ export class FakeBridge {
     return this.requests.filter((r) => r.op === "cmd").map((r) => String(r.args.command));
   }
 
-  async listen(): Promise<number> {
-    await new Promise<void>((resolve) => this.server.listen(0, "127.0.0.1", resolve));
+  async listen(port = 0): Promise<number> {
+    await new Promise<void>((resolve) => this.server.listen(port, "127.0.0.1", resolve));
     this.port = (this.server.address() as net.AddressInfo).port;
     return this.port;
   }
