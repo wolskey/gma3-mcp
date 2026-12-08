@@ -47,6 +47,7 @@ import { toolRegistry } from "./registry.js";
 import { registerLookTools } from "./tools/looks.js";
 import { registerSoundTools } from "./tools/sound.js";
 import { registerViewTools } from "./tools/views.js";
+import { registerReplaceTypeTools } from "./tools/replacetype.js";
 import { resolveRefAlias } from "./refalias.js";
 import { commandWarnings, isPatchCommand, sendViaTerminal, terminalAvailable, terminalFeedback } from "./transport.js";
 import { registerTempoSyncTools, resyncPlayback, RESYNC_NOTE } from "./tools/temposync.js";
@@ -777,6 +778,7 @@ registerTerminalTools(server, toolContext);
 registerLookTools(server, toolContext);
 registerSoundTools(server, toolContext);
 registerViewTools(server, toolContext);
+registerReplaceTypeTools(server, toolContext);
 
 server.registerResource(
   "cheatsheet",
