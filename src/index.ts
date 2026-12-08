@@ -44,6 +44,7 @@ import { registerShowTools } from "./tools/show.js";
 import { registerTagTools, tagPlayback, tagTarget } from "./tools/tags.js";
 import { setPropertyChecked } from "./tools/setproperty.js";
 import { toolRegistry } from "./registry.js";
+import { registerLookTools } from "./tools/looks.js";
 import { resolveRefAlias } from "./refalias.js";
 import { commandWarnings, isPatchCommand, sendViaTerminal, terminalAvailable, terminalFeedback } from "./transport.js";
 import { registerTempoSyncTools, resyncPlayback, RESYNC_NOTE } from "./tools/temposync.js";
@@ -771,6 +772,7 @@ registerWorldFilterTools(server, toolContext);
 registerMvrTools(server, toolContext);
 registerSystemMonitorTools(server, toolContext);
 registerTerminalTools(server, toolContext);
+registerLookTools(server, toolContext);
 
 server.registerResource(
   "cheatsheet",
