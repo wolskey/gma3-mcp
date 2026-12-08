@@ -1,10 +1,11 @@
 /** Argument parsing of the gma3 CLI (src/cli.ts). */
 import { readFileSync } from "node:fs";
 
-export function parseCliArgs(argv: string[]): { tool?: string; args: Record<string, unknown>; raw: boolean; error?: string } {
+export function parseCliArgs(argv: string[]): { tool?: string; args: Record<string, unknown>; raw: boolean; dryRun?: boolean; error?: string } {
   const [tool, ...rest] = argv;
   const args: Record<string, unknown> = {};
   let raw = false;
+  let dryRun = false;
   const value = (s: string): unknown => {
     try {
       return JSON.parse(s);
@@ -16,6 +17,10 @@ export function parseCliArgs(argv: string[]): { tool?: string; args: Record<stri
     const a = rest[i];
     if (a === "--raw") {
       raw = true;
+      continue;
+    }
+    if (a === "--dry-run") {
+      dryRun = true;
       continue;
     }
     if (a === "--json" || a === "--file") {
@@ -42,5 +47,5 @@ export function parseCliArgs(argv: string[]): { tool?: string; args: Record<stri
       else args[m[1]] = value(rest[++i]);
     }
   }
-  return { tool, args, raw };
+  return { tool, args, raw, ...(dryRun ? { dryRun } : {}) };
 }
