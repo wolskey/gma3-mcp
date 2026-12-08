@@ -80,12 +80,36 @@ export function overlaps(windows: ViewWindow[]): string[] {
   return out;
 }
 
+/** Ready layouts on a 36 x 20 block screen. */
+export function presetWindows(layout: "timecode" | "programming", camera?: string): ViewWindow[] {
+  const cam = camera ? { camera } : {};
+  if (layout === "timecode") {
+    return [
+      { window: "WindowTimecodePool", x: 0, y: 0, w: 12, h: 2 },
+      { window: "WindowSoundPool", x: 12, y: 0, w: 12, h: 2 },
+      { window: "WindowSequencePool", x: 24, y: 0, w: 12, h: 2 },
+      { window: "Window3D", x: 0, y: 2, w: 22, h: 11, ...cam },
+      { window: "WindowSequenceSheet", x: 22, y: 2, w: 9, h: 11 },
+      { window: "WindowMasters", x: 31, y: 2, w: 5, h: 11 },
+      { window: "WindowTimecode", x: 0, y: 13, w: 36, h: 7 },
+    ];
+  }
+  return [
+    { window: "WindowGroupPool", x: 0, y: 0, w: 18, h: 5 },
+    { window: "WindowPresetPool", x: 18, y: 0, w: 18, h: 5 },
+    { window: "Window3D", x: 0, y: 5, w: 24, h: 15, ...cam },
+    { window: "WindowSequenceSheet", x: 24, y: 5, w: 12, h: 15 },
+  ];
+}
+
 export const viewFileName = (name: string) => `${name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "view"}.xml`;
 
 export interface StoreViewArgs {
   view: number;
   name: string;
-  windows: ViewWindow[];
+  windows?: ViewWindow[];
+  layout?: "timecode" | "programming";
+  camera?: string;
   screen?: number;
   view_button?: string | number;
   replace?: boolean;
@@ -100,12 +124,14 @@ export async function storeView(bridge: Gma3Bridge, a: StoreViewArgs, t: number,
   const done = (outcome: string, summary: string, extra: Record<string, unknown> = {}) => ({ result: { operation, outcome, summary, steps, ...extra }, isError: outcome !== "succeeded" && outcome !== "preview" });
   if (!a.preview && a.exclusive !== true) return done("failed", "exclusive must be true");
   if (/["\\]/.test(a.name)) return done("failed", "the view name may not contain quotes or backslashes");
-  const unknown = a.windows.map((w) => windowType(w.window)).filter((t) => !WINDOW_TYPES.has(t));
+  if (!a.windows?.length && !a.layout) return done("failed", 'give windows or layout ("timecode", "programming")');
+  a = { ...a, windows: a.windows?.length ? a.windows : presetWindows(a.layout!, a.camera) };
+  const unknown = a.windows!.map((w) => windowType(w.window)).filter((t) => !WINDOW_TYPES.has(t));
   if (unknown.length && !a.allow_unknown_windows) return done("failed", `unknown window types: ${unknown.join(", ")} (known: ${[...WINDOW_TYPES].slice(0, 12).join(", ")}, ...); allow_unknown_windows: true sends them anyway`);
-  const warnings = overlaps(a.windows);
+  const warnings = overlaps(a.windows!);
   const button = a.view_button === undefined ? undefined : String(a.view_button).includes(".") ? String(a.view_button) : `1.${a.view_button}`;
   if (button !== undefined && !/^\d+\.\d+$/.test(button)) return done("failed", 'view_button must be a number k (screen 1) or "s.k"');
-  const xml = viewXml({ name: a.name, windows: a.windows, screen: a.screen });
+  const xml = viewXml({ name: a.name, windows: a.windows!, screen: a.screen });
   const dir = path.join(libraryDir(env), "userprofiles", "views");
   const file = viewFileName(a.name);
   const commands = [
@@ -160,7 +186,9 @@ export const registerViewTools: RegisterTools = (server, ctx) => {
       inputSchema: {
         view: z.number().int().min(1).max(9999),
         name: z.string().min(1),
-        windows: z.array(windowSchema).min(1).max(32),
+        windows: z.array(windowSchema).min(1).max(32).optional(),
+        layout: z.enum(["timecode", "programming"]).optional().describe("A ready layout instead of windows: timecode (TC/Sound/Sequence pools, 3D, sequence sheet, masters, timecode editor) or programming (groups, presets, 3D, sequence sheet)"),
+        camera: z.string().optional().describe("With layout: the 3D window's camera (e.g. one framed by gma3_frame_camera)"),
         screen: z.number().int().min(1).max(8).optional().describe("ScreenContentMask (default 1)"),
         view_button: z.union([z.number().int().min(1), z.string()]).optional(),
         replace: z.boolean().optional(),
