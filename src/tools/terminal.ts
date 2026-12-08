@@ -186,18 +186,29 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+/** One Cmdline session per host for the whole server (gma3_terminal_command and gma3_command's terminal transport). */
+const sessions = new Map<string, CmdlineSession>();
+let exitHooked = false;
+
+export function terminalHost(): string {
+  return process.env.GMA3_SYSMON_HOST || process.env.GMA3_BRIDGE_HOST || "127.0.0.1";
+}
+
+export function terminalSession(host: string = terminalHost()): CmdlineSession {
+  if (!exitHooked) {
+    exitHooked = true;
+    process.once("exit", () => {
+      for (const s of sessions.values()) s.stop();
+    });
+  }
+  let s = sessions.get(host);
+  if (!s) sessions.set(host, (s = new CmdlineSession(findTerminal(), host)));
+  return s;
+}
+
 export const registerTerminalTools: RegisterTools = (server) => {
-  const terminal = findTerminal();
-  const defaultHost = process.env.GMA3_SYSMON_HOST || process.env.GMA3_BRIDGE_HOST || "127.0.0.1";
-  const sessions = new Map<string, CmdlineSession>();
-  process.once("exit", () => {
-    for (const s of sessions.values()) s.stop();
-  });
-  const session = (host: string) => {
-    let s = sessions.get(host);
-    if (!s) sessions.set(host, (s = new CmdlineSession(terminal, host)));
-    return s;
-  };
+  const defaultHost = terminalHost();
+  const session = terminalSession;
 
   server.registerTool(
     "gma3_terminal_command",

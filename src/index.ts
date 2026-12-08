@@ -44,6 +44,8 @@ import { registerShowTools } from "./tools/show.js";
 import { registerTagTools, tagPlayback, tagTarget } from "./tools/tags.js";
 import { setPropertyChecked } from "./tools/setproperty.js";
 import { toolRegistry } from "./registry.js";
+import { resolveRefAlias } from "./refalias.js";
+import { commandWarnings, isPatchCommand, sendViaTerminal, terminalAvailable, terminalFeedback } from "./transport.js";
 import { registerTempoSyncTools, resyncPlayback, RESYNC_NOTE } from "./tools/temposync.js";
 import { annotatePlayback, readTargetState, registerLiveStateTools, stateAfterFrame } from "./tools/livestate.js";
 import { registerPoolUsageTools, shapeListing } from "./tools/poolusage.js";
@@ -161,7 +163,8 @@ const refSchema = z
   .describe(
     'Object reference. Either command-line object syntax ("Sequence 1", "Sequence 1 Cue 3", "Fixture 101", "Group 5", "Macro 2", "Page 1.201"), ' +
       'a dotted show-data path from a root ("DataPool.Sequences", "Root.ShowData", "Patch.Fixtures"), ' +
-      'a numeric address like "14.14.1.6.1", or one of: Root, ShowData, DataPool, SelectedSequence, CurrentCue, Patch, Programmer, Selection, CurrentExecPage.',
+      'a numeric address like "14.14.1.6.1", or one of: Root, ShowData, DataPool, SelectedSequence, CurrentCue, Patch, Programmer, Selection, CurrentExecPage. ' +
+      '"Sequence N OffCue [Part p]" and "Sequence N CueZero [Part p]" reach the OffCue / CueZero (e.g. "Sequence 5 OffCue Part 0" for its Command and CueInFade); "Cue 0" and an address ending in .0 are NOT the OffCue (they hit cue 1 on onPC 2.5.1) and are refused for writes.',
   );
 
 // ---------------------------------------------------------------------------
@@ -242,14 +245,16 @@ server.registerTool(
       'Examples: "Go+ Sequence 1", "Fixture 1 Thru 10 At 50", "Store Cue 2 /Merge /NoConfirmation", "ClearAll", "FaderMaster Page 1.201 At 75 Fade 2". ' +
       "Returns the command line feedback (OK, Syntax Error, Illegal Command). Commands that produce output (List, GetGlobalVariable, etc.) print to the console history, not here; use gma3_get_object / gma3_list_children to read data. " +
       "$variables expand in commands sent through the bridge, outside quotes (SU-15 probe: Label Sequence 940 $name named the sequence after the variable); a user variable shadows a global one, and a command with a missing $variable does nothing. Read and set them with gma3_variables / gma3_set_variable. " +
-      'Via "osc" the command is sent fire-and-forget over OSC and no feedback is available.',
+      'Via "osc" the command is sent fire-and-forget over OSC and no feedback is available. ' +
+      'Via "terminal" it runs through the MA terminal client (app_terminal cmdline, no plugin needed) and returns the printed answer; that is a second user session, so patch commands (ChangeDestination, Patch, Store/Delete Fixture ...) are refused there ("Multi user access conflict" in the GUI session). ' +
+      "Known bad commands on onPC 2.5.1 come back with a warning: Copy Preset (incomplete copies), Cue 0 / an address ending in .0 (not the OffCue).",
     inputSchema: {
       command: z.string().describe("The command, e.g. 'Go+ Sequence 1'"),
       via: z
-        .enum(["auto", "bridge", "osc"])
+        .enum(["auto", "bridge", "terminal", "osc"])
         .optional()
         .describe(
-          "Transport. auto (default) uses the bridge and falls back to OSC only if the bridge cannot be reached before the command is sent. " +
+          "Transport. auto (default) uses the bridge; only if the bridge cannot be reached before the command is sent it falls back to the terminal client (when installed, with feedback), else OSC (no feedback). " +
             "If the bridge accepted the command but no reply came back, the command is NOT resent (it may already have executed); the error says so.",
         ),
     },
@@ -257,9 +262,17 @@ server.registerTool(
   async ({ command, via }) =>
     run(() => mutations.run(async () => {
       const mode = via ?? "auto";
+      const warnings = commandWarnings(command);
+      const withWarnings = <T,>(r: T) => (warnings.length && r && typeof r === "object" ? { ...r, warnings } : r);
+      const viaTerminal = async (note?: string) => {
+        const { answer, host } = await sendViaTerminal(command);
+        const fb = terminalFeedback(answer.output);
+        return withWarnings({ command, sentVia: `terminal ${host}`, feedback: fb.text, ok: fb.ok, complete: answer.complete, ...(note ? { note } : {}) });
+      };
+      if (mode === "terminal") return viaTerminal();
       if (mode !== "osc") {
         try {
-          return await bridge.request("cmd", { command });
+          return withWarnings(await bridge.request("cmd", { command }));
         } catch (err) {
           if (mode === "bridge") throw err;
           if (err instanceof BridgeError && err.dispatched) {
@@ -273,13 +286,14 @@ server.registerTool(
             );
           }
           if (!(err instanceof BridgeUnreachableError)) throw err;
-          // Nothing was sent to the bridge: safe to fall back to OSC.
+          // Nothing was sent to the bridge: safe to fall back to the terminal client, else OSC.
+          if (terminalAvailable() && !isPatchCommand(command)) return viaTerminal("bridge unreachable, sent through the terminal client (a separate user session)");
           await osc.sendCommand(command);
-          return { command, sentVia: `osc ${osc.description}`, feedback: null, note: "bridge unreachable, sent over OSC without feedback" };
+          return withWarnings({ command, sentVia: `osc ${osc.description}`, feedback: null, note: "bridge unreachable, sent over OSC without feedback" });
         }
       }
       await osc.sendCommand(command);
-      return { command, sentVia: `osc ${osc.description}`, feedback: null };
+      return withWarnings({ command, sentVia: `osc ${osc.description}`, feedback: null });
     })),
 );
 
@@ -383,9 +397,9 @@ server.registerTool(
     },
   },
   async ({ ref, children, child_fields, child_limit, child_offset, schema, properties }) =>
-    run(() =>
+    run(async () =>
       bridge.request("object", {
-        ref,
+        ref: await resolveRefAlias(bridge, ref),
         children: children ?? false,
         childFields: child_fields,
         childLimit: child_limit,
@@ -411,7 +425,7 @@ server.registerTool(
       compact: z.boolean().optional().describe("With fields: drop addr and addrNative per child and return minified JSON (default false)"),
     },
   },
-  async ({ ref, fields, limit, offset, compact }) => run(async () => shapeListing(await bridge.request("children", { ref, fields, limit, offset }), { compact, fields })),
+  async ({ ref, fields, limit, offset, compact }) => run(async () => shapeListing(await bridge.request("children", { ref: await resolveRefAlias(bridge, ref), fields, limit, offset }), { compact, fields })),
 );
 
 server.registerTool(
@@ -440,7 +454,7 @@ server.registerTool(
     description: "Return the raw grandMA3 Dump() text for an object: class, path, every property and child. Verbose; prefer gma3_get_object for structured data.",
     inputSchema: { ref: refSchema },
   },
-  async ({ ref }) => run(() => bridge.request("dump", { ref })),
+  async ({ ref }) => run(async () => bridge.request("dump", { ref: await resolveRefAlias(bridge, ref) })),
 );
 
 server.registerTool(
@@ -462,7 +476,9 @@ server.registerTool(
   },
   async ({ ref, property, value }) => {
     try {
-      const { result, failed } = await mutations.run(() => setPropertyChecked(bridge, { ref, property, value }));
+      const target = await resolveRefAlias(bridge, ref, { forWrite: true });
+      const { result, failed } = await mutations.run(() => setPropertyChecked(bridge, { ref: target, property, value }));
+      if (target !== ref) result.alias = { ref, resolved: target };
       return failed ? { ...text(result), isError: true } : text(result);
     } catch (err) {
       return errorResult(err);
