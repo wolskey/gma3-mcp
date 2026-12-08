@@ -175,7 +175,7 @@ export function parsePhaser(raw: unknown): PhaserLayers {
   for (const k of Object.keys(r)) if (!["speed_bpm", "phase", "measure", "speed_master", "repeat", "shuffle"].includes(k)) throw new ValidationError(`phaser.${k} is not a phaser setting (speed_bpm, phase, measure, speed_master, repeat, shuffle)`, "phaser");
   const out: PhaserLayers = {
     speedBpm: num("phaser.speed_bpm", r.speed_bpm, 0.01, 6000),
-    measure: num("phaser.measure", r.measure, 1, 1000),
+    measure: num("phaser.measure", r.measure, 1 / 16, 1000),
     speedMaster: r.speed_master === undefined ? undefined : finiteNumber("phaser.speed_master", r.speed_master, { integer: true, min: 1, max: 16 }),
   };
   if (r.phase !== undefined) {
@@ -362,6 +362,25 @@ export function invertValue(v: StepValue, unit: Unit): StepValue {
   return {
     ...(v.absolute !== undefined ? { absolute: unit === "physical" ? -v.absolute : round3(100 - v.absolute) } : {}),
     ...(v.relative !== undefined ? { relative: -v.relative } : {}),
+  };
+}
+
+/**
+ * A cycle shorter than one beat (measure 1/k): the console takes measure >= 1 only (live 2026-12-07), so the steps are
+ * repeated k times in a cycle of one beat, which runs the same pattern k times per beat. Spreads follow their steps.
+ */
+export function normalizeMeasure(e: Effect): Effect {
+  const m = e.phaser.measure;
+  if (m === undefined || m >= 1) return e;
+  const k = Math.round(1 / m);
+  if (Math.abs(k * m - 1) > 1e-6) throw new ValidationError(`phaser.measure below 1 must be 1/k (0.5, 0.25, ...): the steps are repeated k times in one beat; got ${m}`, "phaser.measure");
+  if (e.steps.length * k > MAX_STEPS) throw new ValidationError(`phaser.measure ${m} repeats the ${e.steps.length} steps ${k} times: more than ${MAX_STEPS} steps`, "phaser.measure");
+  const n = e.steps.length;
+  return {
+    ...e,
+    steps: Array.from({ length: k }, () => e.steps.map((st) => ({ ...st, values: { ...st.values } }))).flat(),
+    phaser: { ...e.phaser, measure: 1 },
+    ...(e.spreads ? { spreads: e.spreads.flatMap((sp) => Array.from({ length: k }, (_, j) => ({ ...sp, step: sp.step + j * n }))) } : {}),
   };
 }
 
@@ -934,10 +953,19 @@ function effectJobs(v: Validator, raw: EffectArgs, path: string): Job[] {
   let effect: Effect | undefined;
   if ((raw.template === undefined) === (raw.steps === undefined)) v.fail(`${path ? `${path}: ` : ""}give exactly one of steps (with phaser) or template`);
   else if (raw.template !== undefined) {
-    if (raw.phaser !== undefined || raw.unit !== undefined) v.fail(`${path ? `${path}: ` : ""}a template sets its own phaser and unit; to change them, expand it with preview and pass steps and phaser`);
+    if (raw.unit !== undefined) v.fail(`${path ? `${path}: ` : ""}a template sets its own unit`);
     const type = (raw.template as { type?: unknown } | null)?.type;
     if (group !== undefined && !(SHAPE_TYPES as readonly unknown[]).includes(type)) v.fail(`${path ? `${path}: ` : ""}this template takes fixtures (its spread depends on the fixture count); a position shape (${SHAPE_TYPES.join(", ")}) also takes a group`);
     effect = v.check(() => expandTemplate(raw.template, ids.length));
+    // phaser given with a template overrides the template's speed, measure, phase, repetition, shuffle, speed master.
+    if (effect && raw.phaser !== undefined) {
+      const ov = v.check(() => parsePhaser(raw.phaser));
+      if (ov) {
+        const base = { ...effect.phaser };
+        if (ov.phase || ov.phaseStep || ov.phaseSpread) { delete base.phase; delete base.phaseStep; delete base.phaseSpread; }
+        effect = { ...effect, phaser: { ...base, ...Object.fromEntries(Object.entries(ov).filter(([, x]) => x !== undefined)) } };
+      }
+    }
   } else {
     if (!Array.isArray(raw.steps) || raw.steps.length < 2 || raw.steps.length > MAX_STEPS) v.fail(`${p("steps")} must hold 2-${MAX_STEPS} steps (a phaser has at least two)`);
     else {
@@ -957,6 +985,7 @@ function effectJobs(v: Validator, raw: EffectArgs, path: string): Job[] {
   if (!id || !effect) return [];
   const base = { ids, group, mode, existing, onNameTaken, verify: raw.verify !== false } as const;
   if (!variants) return [{ ...base, id, ref: `Preset ${id.pool}.${id.number}`, effect: mirror ? { ...effect, mirror } : effect, name }];
+  if (effect) effect = v.check(() => normalizeMeasure(effect!)) ?? effect;
   const label = name ?? (typeof (raw.template as { type?: unknown } | undefined)?.type === "string" ? String((raw.template as { type: string }).type) : "Effect");
   return variants.map((variant, i) => {
     const n = { pool: id.pool, number: id.number + i };
@@ -1493,6 +1522,38 @@ const templateSchema = z.object({ type: z.enum(TEMPLATE_TYPES as unknown as [str
 const mirrorSchema = z.object({ attributes: z.array(z.string()), wings: z.number().optional() }).optional().describe("Invert these attributes on every second wing (default 2 wings: the second half).");
 const variantsSchema = z.array(z.enum(VARIANTS)).optional().describe("Build these versions into consecutive presets from preset: sync, follow, mirror.");
 
+/**
+ * effects naming one preset more than once (several fixture sets into one preset, live 2026-12-07 / 12-08): built in
+ * rounds, one occurrence of each preset per round, the later rounds with existing "merge" (which writes every step
+ * layer and the phase explicitly). A round that does not succeed stops the rest.
+ */
+export function splitRounds(effects: Array<Record<string, unknown>>): Array<Array<Record<string, unknown>>> {
+  const seen = new Map<string, number>();
+  const rounds: Array<Array<Record<string, unknown>>> = [];
+  for (const e of effects) {
+    const key = String(e.preset ?? "").replace(/^preset\s+/i, "").trim();
+    const r = seen.get(key) ?? 0;
+    seen.set(key, r + 1);
+    (rounds[r] ??= []).push(r > 0 ? { ...e, existing: "merge" } : e);
+  }
+  return rounds;
+}
+
+async function buildPhaserRounds(ctx: ToolContext, args: BuildArgs): Promise<OperationResult> {
+  const effects = (args as { effects?: Array<Record<string, unknown>> }).effects;
+  if (!Array.isArray(effects) || args.preview) return buildPhaser(ctx, args);
+  const rounds = splitRounds(effects);
+  if (rounds.length === 1) return buildPhaser(ctx, args);
+  const done: string[] = [];
+  let last: OperationResult | undefined;
+  for (const [i, effs] of rounds.entries()) {
+    last = await buildPhaser(ctx, { ...args, effects: effs } as BuildArgs);
+    done.push(`round ${i + 1}/${rounds.length} (${effs.map((e) => e.preset).join(", ")}): ${last.outcome}`);
+    if (last.outcome !== "succeeded") break;
+  }
+  return { ...last!, summary: `${done.join("; ")}. ${last!.summary}`, rounds: done } as OperationResult;
+}
+
 export const registerPhaserTools: RegisterTools = (server, ctx) => {
   server.registerTool(
     "gma3_build_phaser",
@@ -1534,7 +1595,7 @@ export const registerPhaserTools: RegisterTools = (server, ctx) => {
         verify: z.boolean().optional().describe("Read the stored preset back step by step (default true)."),
       },
     },
-    async (args) => operation(() => buildPhaser(ctx, args as BuildArgs)),
+    async (args) => operation(() => buildPhaserRounds(ctx, args as BuildArgs)),
   );
 
   server.registerTool(

@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { startHarness, type Harness } from "./helpers/tool-harness.ts";
-import { registerPhaserTools, parseStep, parsePhaser, expandTemplate, effectCommands, expectedPhase, verifyBuild, fingerprint, planEffect, invertValue, summarizePhases, variantOf, sameAngle, gridX, phaseDistributions, phaseStepConflict, type Effect } from "../src/tools/phasers.ts";
+import { registerPhaserTools, normalizeMeasure, splitRounds, parseStep, parsePhaser, expandTemplate, effectCommands, expectedPhase, verifyBuild, fingerprint, planEffect, invertValue, summarizePhases, variantOf, sameAngle, gridX, phaseDistributions, phaseStepConflict, type Effect } from "../src/tools/phasers.ts";
 import type { ProgrammerRow } from "../src/tools/presets.ts";
 import { ValidationError } from "../src/validate.ts";
 import { SILENT } from "./helpers/fake-bridge.ts";
@@ -348,7 +348,7 @@ test("validation: one of fixtures/group, one of steps/template, exclusive, mode 
     [{ preset: "23.1", template: { type: "dimmer_chase" } }, /exactly one of fixtures .* or group/],
     [{ preset: "23.1", fixtures: [401], steps: [{ values: { Dimmer: 1 } }, { values: { Dimmer: 0 } }], template: { type: "dimmer_chase" } }, /exactly one of steps .* or template/],
     [{ preset: "23.1", fixtures: [401], steps: [{ values: { Dimmer: 1 } }] }, /2-16 steps/],
-    [{ preset: "23.1", fixtures: [401], template: { type: "dimmer_chase" }, phaser: { speed_bpm: 30 } }, /a template sets its own phaser/],
+    [{ preset: "23.1", fixtures: [401], template: { type: "dimmer_chase" }, unit: "physical" }, /a template sets its own unit/],
     [{ preset: "23.1", fixtures: [401], template: { type: "dimmer_chase" }, mode: "universal" }, /mode must be selective or global|"selective"\|"global"|Invalid option/],
     [{ preset: "23.1", fixtures: [401], template: { type: "dimmer_chase" }, audition_ms: 60000 }, /audition_ms must be <= 30000/],
     [{ preset: "23.1", fixtures: [401], template: { type: "dimmer_chase" }, exclusive: false }, /exclusive must be true/],
@@ -601,7 +601,6 @@ test("SU-13 tool: several effects in one call; one refused does not stop the res
   assert.deepEqual(ok.result.items.map((i: any) => i.outcome), ["succeeded", "succeeded"]);
   assert.ok(ok.result.steps.every((s: any) => !s.name.startsWith("preset ")), "compact: only the shared steps");
   for (const [args, re] of [
-    [{ effects: [{ preset: "23.1", fixtures: [401], template: { type: "dimmer_chase" } }, { preset: "23.1", fixtures: [402], template: { type: "dimmer_chase" } }] }, /presets built twice in one call: Preset 23\.1/],
     [{ preset: "23.1", fixtures: [401, 402], template: { type: "dimmer_chase" }, variants: ["sync", "follow"], audition_ms: 100 }, /audition_ms plays one effect/],
     [{ preset: "23.1", effects: [{ preset: "23.2", fixtures: [401], template: { type: "dimmer_chase" } }] }, /with effects, give preset in each effect/],
     [{ preset: "23.1", fixtures: [401, 402], template: { type: "runner" }, mirror: { attributes: ["Pan"] } }, /does not write Pan/],
@@ -609,6 +608,10 @@ test("SU-13 tool: several effects in one call; one refused does not stop the res
     const r = await build(args as Record<string, unknown>);
     assert.match((r.result.validationErrors ?? []).join(" "), re, JSON.stringify(r.result).slice(0, 500));
   }
+  // One preset twice: built in two rounds, the second merged into the first (live 2026-12-07: two fixture sets).
+  con.presets.delete("23.1");
+  const twice = await build({ effects: [{ preset: "23.1", fixtures: [401], template: { type: "dimmer_chase" } }, { preset: "23.1", fixtures: [402], template: { type: "dimmer_chase" } }] });
+  assert.match(String(twice.result.summary), /round 1\/2 \(23\.1\): succeeded; round 2\/2 \(23\.1\)/, JSON.stringify(twice.result).slice(0, 800));
 });
 
 test("SU-13 tool: a store whose name write got no reply stops the build; the next variant is not stored", async () => {
@@ -847,4 +850,13 @@ test("phase step counts the grid's X positions, not the fixtures (cells sharing 
   assert.deepEqual(planEffect(base, 50).effect.phaser.phase, { from: 0, to: 1764 }, "without the grid every fixture is a slot");
   const rep = planEffect({ ...base, phaser: { phaseStep: { from: 0, step: 180 }, repeat: { kind: "blocks", count: 5 } } as any }, 10).effect.phaser;
   assert.match(phaseStepConflict(rep, 10) ?? "", /clips with repeat/);
+});
+
+test("measure below 1 repeats the steps in one beat; a template takes phaser overrides", async () => {
+  const e = normalizeMeasure({ unit: "percent", steps: [{ values: { Dimmer: { absolute: 100 } }, width: 25 }, { values: { Dimmer: { absolute: 0 } }, width: 25 }], phaser: { speedBpm: 128, measure: 0.5 }, spreads: [{ attribute: "Dimmer", step: 1, from: 0, to: 100 }] });
+  assert.equal(e.steps.length, 4);
+  assert.equal(e.phaser.measure, 1);
+  assert.deepEqual(e.spreads!.map((s) => s.step), [1, 3]);
+  assert.throws(() => normalizeMeasure({ unit: "percent", steps: [{ values: {} }, { values: {} }], phaser: { measure: 0.3 } }), /1\/k/);
+  assert.deepEqual(splitRounds([{ preset: "21.1" }, { preset: "21.2" }, { preset: "21.1", existing: "refuse" }]), [[{ preset: "21.1" }, { preset: "21.2" }], [{ preset: "21.1", existing: "merge" }]]);
 });
