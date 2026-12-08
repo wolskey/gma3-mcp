@@ -8,7 +8,7 @@ import { ToolRegistry } from "../src/registry.ts";
 import { z } from "zod";
 import { FakeBridge } from "./helpers/fake-bridge.ts";
 
-async function bridgeWith(children: Record<string, Array<{ name: string; addr: string }>>) {
+async function bridgeWith(children: Record<string, Array<{ name: string; addr: string; addrNative?: string }>>) {
   const fake = new FakeBridge();
   const port = await fake.listen();
   fake.on("children", (args) => {
@@ -16,23 +16,30 @@ async function bridgeWith(children: Record<string, Array<{ name: string; addr: s
     if (!items) throw new Error(`no object found for '${args.ref}'`);
     return { total: items.length, offset: 0, count: items.length, items };
   });
+  // FromAddr: the OffCue's ".0" lands on cue 1, a cue's ".0" is its Part 0.
+  fake.on("object", (args) => (String(args.ref).endsWith(".5.0") ? { name: "Intro", class: "Cue" } : { name: "Part 0", class: "Part" }));
   const bridge = new Gma3Bridge({ host: "127.0.0.1", port, requestTimeoutMs: 400, connectTimeoutMs: 1000 });
   return { fake, bridge, close: async () => { bridge.close?.(); await fake.close(); } };
 }
 
 test("OffCue alias resolves through the sequence's children to a numeric address", async () => {
   const w = await bridgeWith({
-    "Sequence 5": [{ name: "OffCue", addr: "14.14.1.6.5.1" }, { name: "CueZero", addr: "14.14.1.6.5.2" }, { name: "Intro", addr: "14.14.1.6.5.3" }],
-    "14.14.1.6.5.1": [{ name: "Part 0", addr: "14.14.1.6.5.1.1" }],
+    "Sequence 5": [
+      { name: "OffCue", addr: "14.14.1.6.5.0", addrNative: "ShowData.DataPools.Default.Sequences.Song.OffCue" },
+      { name: "CueZero", addr: "14.14.1.6.5.1000", addrNative: "ShowData.DataPools.Default.Sequences.Song.CueZero" },
+      { name: "Intro", addr: "14.14.1.6.5.2000", addrNative: "ShowData.DataPools.Default.Sequences.Song.Intro" },
+    ],
+    "ShowData.DataPools.Default.Sequences.Song.OffCue": [{ name: "Part 0", addr: "14.14.1.6.5.0.0", addrNative: "ShowData.DataPools.Default.Sequences.Song.OffCue.Part 0" }],
   });
   try {
     assert.equal(isRefAlias("Sequence 5 OffCue Part 0"), true);
-    assert.equal(await resolveRefAlias(w.bridge, "Sequence 5 OffCue"), "14.14.1.6.5.1");
-    assert.equal(await resolveRefAlias(w.bridge, "sequence 5 offcue part 0"), "14.14.1.6.5.1.1");
-    assert.equal(await resolveRefAlias(w.bridge, "Sequence 5 CueZero"), "14.14.1.6.5.2");
+    assert.equal(await resolveRefAlias(w.bridge, "Sequence 5 OffCue"), "ShowData.DataPools.Default.Sequences.Song.OffCue");
+    assert.equal(await resolveRefAlias(w.bridge, "sequence 5 offcue part 0"), "ShowData.DataPools.Default.Sequences.Song.OffCue.Part 0");
+    assert.equal(await resolveRefAlias(w.bridge, "Sequence 5 CueZero"), "ShowData.DataPools.Default.Sequences.Song.CueZero");
     assert.equal(await resolveRefAlias(w.bridge, "Sequence 5 Cue 3"), "Sequence 5 Cue 3");
     await assert.rejects(resolveRefAlias(w.bridge, "Sequence 5 OffCue Part 2"), /no Part 2/);
-    await assert.rejects(resolveRefAlias(w.bridge, "14.14.1.6.5.0", { forWrite: true }), /not the OffCue/);
+    await assert.rejects(resolveRefAlias(w.bridge, "14.14.1.6.5.0", { forWrite: true }), /resolves to a cue/);
+    assert.equal(await resolveRefAlias(w.bridge, "14.14.1.6.5.2000.0", { forWrite: true }), "14.14.1.6.5.2000.0", "a cue's Part 0 is fine");
     assert.equal(await resolveRefAlias(w.bridge, "14.14.1.6.5.0"), "14.14.1.6.5.0", "reads are not refused");
   } finally {
     await w.close();

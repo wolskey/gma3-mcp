@@ -264,6 +264,46 @@
 - FR-04 may use this tool for optional stored-value verification once supported.
 - Live tests cover cue parts, tracked values, preset references, and phasers. Unsupported cases must return limitations rather than fabricated completeness.
 
+## FR-11 — Fork (wolskey): show workflows from onPC 2.5.1 practice
+
+**Request:** As the operator of this fork, I want the steps that needed manual workarounds while programming song shows
+(December 2026) as tools with the usual checks and read-back.
+
+**Lua changes: No.** The new tools compose the existing structured tools through an in-process tool registry
+(`src/registry.ts`); they never generate Lua.
+
+**Acceptance criteria:**
+
+- `gma3_store_look_preset` expands `Group n`, fixtures and parent subfixtures to cells (group.read + children) before
+  `gma3_store_preset`'s batch form, and merges phasers with `gma3_build_phaser` (`existing: "merge"`); a failed store
+  stops the phasers.
+- `gma3_build_song_show` plans from a song map (songmap cache or inline): linear cues with per-cue fades and Tracking off,
+  an accent sequence (High, Goto/Off, OffCue Part 0 fade) with OffWhenOverridden off on the main sequence, the timecode
+  with `tc_slot` internal, and the sound on a track (after the build) or started by cue 1; `preview` sends nothing.
+- `gma3_import_sound` converts to WAV 44.1k/16, checks the 100 MB Sounds pool limit before importing, tries the
+  `/File /Path` form when the library form left no sound, and fails on an empty sound.
+- `gma3_store_view` writes the view XML, imports it, reads the name back and assigns the view button.
+- `gma3_patch_replace_type` removes and re-adds fixtures at the same FIDs, addresses and names and restores their poses.
+- Fixes: TCSlot internal = -2; a negative integer read back unsigned is a match in `gma3_set_property`; appended
+  AttributeDefinitions do not fail the patch isolation check; a phase step counts grid X positions; OffCue/CueZero refs;
+  `Copy Preset` warning.
+- Unit tests for each (`test/looks`, `song-show`, `sound`, `views`, `replace-type`, `refalias-transport`).
+
+## FR-12 — Fork (wolskey): terminal CLI and command transports
+
+**Request:** Reach the console from a shell, and send commands when the bridge plugin is not running.
+
+**Deviation from the architecture requirements (approved by the fork's owner):** `gma3_command` gains a second
+transport, MA's terminal client (`app_terminal cmdline`), used with `via: "terminal"` or as the `auto` fallback when the
+bridge cannot be reached before sending. Workflow tools still use only the bridge.
+
+**Acceptance criteria:**
+
+- `gma3 list | help <tool> | <tool> --json/--file/--key value` runs any registered tool in-process with its schema
+  validation; exit status 1 on a tool error.
+- Patch commands are refused on the terminal transport (a second user session: "Multi user access conflict").
+- A command the bridge may already have run is never resent over another transport.
+
 ## Delivery boundary
 
 FR-01 through FR-06 close the principal workflow-convenience gaps without expanding the Lua protocol.

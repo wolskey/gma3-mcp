@@ -22,6 +22,9 @@
 | `GMA3_TERMINAL` | *(auto-detected)* | MA's terminal client `gma3_<version>/bin/app_terminal.exe` for `gma3_system_monitor` and `gma3_terminal_command`; found below `%ProgramFiles%\MALightingTechnology` (or `GMA3_PROGRAM_DIR`) when unset |
 | `GMA3_SYSMON_HOST` | `GMA3_BRIDGE_HOST` | Default station (IP) for `gma3_system_monitor` and `gma3_terminal_command`; both also take a `host` per call |
 | `GMA3_SYSMON_BUFFER` | `10000` | System Monitor entries kept in memory per station |
+| `GMA3_LIBRARY_DIR` | `%ProgramData%\MALightingTechnology\gma3_library` (Windows), `~/MALightingTechnology/gma3_library` | Where `gma3_import_sound` writes WAVs (`media/sounds`) and `gma3_store_view` writes view XML (`userprofiles/views`) |
+| `GMA3_FFMPEG` | `ffmpeg` on PATH | ffmpeg for `gma3_import_sound`'s conversion to WAV 44.1 kHz/16-bit |
+| `GMA3_SONGMAP_DIR` | `~/Tools/songmap/cache` | songmap's cache, where `gma3_build_song_show` finds `song_map.json` by a fragment of the song's name |
 
 ## Tools
 
@@ -38,6 +41,11 @@
 | `gma3_preset_usage`, `gma3_cue_diff`, `gma3_tracking_leaks` | Read-only show analysis over stored cue data: where a preset is used (and the executors that play it) or which cue data points at deleted presets; a per-attribute diff of two cues; candidates for values that keep tracking unintentionally. Bounded scans with coverage and a resume point ([below](#show-analysis-preset-usage-cue-diff-tracking-leaks)) |
 | `gma3_system_monitor` | Read-only: the System Monitor of the local or any networked station (history, then new lines), filtered by severity, text, regex and source, with a `seq` cursor and a server-side wait; no bridge needed ([docs](tools/system-monitor.md)) |
 | `gma3_terminal_command` | Command lines on any station by IP through MA's Cmdline protocol, returning the printed text (List output, feedback): the counterpart of grandMA2 telnet; no bridge needed, not checked or read back ([docs](tools/system-monitor.md#gma3_terminal_command)) |
+| `gma3_store_look_preset` | One look preset over many groups: targets `Group n`, fixtures and parent subfixtures expanded to cells on the server, intensity/color/values/presets per part, phasers merged in the same call ([docs](tools/show-workflows.md#gma3_store_look_preset)) |
+| `gma3_build_song_show` | A timecode show from a songmap song map and looks: linear cues with fades (tracking off), a High accent sequence with OffCue fade, internal TC, the sound on a track or started by cue 1 ([docs](tools/show-workflows.md#gma3_build_song_show)) |
+| `gma3_import_sound` | A song into the Sounds pool: WAV 44.1k/16 via ffmpeg, the 100 MB pool limit, the import fallback, an empty sound is a failure ([docs](tools/show-workflows.md#gma3_import_sound)) |
+| `gma3_store_view` | A user view from a window list: XML, Import View Library, read-back, Assign View At ViewButton ([docs](tools/show-workflows.md#gma3_store_view)) |
+| `gma3_patch_replace_type` | Fixtures to another type in place: remove, add at the same FIDs/addresses/names, 3D poses restored ([docs](tools/show-workflows.md#gma3_patch_replace_type)) |
 | `gma3_dump` | Raw `Dump()` text of an object |
 | `gma3_set_property` | `Set()` a property and read it back: plain values (Yes/No, enums, numbers, exact text) are verified, a kept value is an error naming the lock (or saying its state is unknown); references, a macro line's Command and Wait, Tags and reformatted values are returned unverified with the typed tool that checks them |
 | `gma3_playback` | Go+, Go-, Pause, Off, Top, Flash, Load, ReSync, ... on a sequence, executor or tag; reads the playback state back a frame later (for a tag, every tagged sequence) ([docs](tools/live-reads.md), [resync](tools/tempo-sync.md#resync)) |

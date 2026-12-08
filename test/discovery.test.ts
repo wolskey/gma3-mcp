@@ -58,7 +58,8 @@ test("the server sends the task map on every start, with gma3_lua as the fallbac
   assert.match(text, /gma3_observe_tempo \(how fast running sequences \(chases\) advance\)/);
   assert.match(text, /never write a Lua waiting or polling loop/);
   assert.match(text, /Fallbacks, only for what no structured tool covers: gma3_command .* and gma3_lua/);
-  assert.ok(text.length < 4000, `instructions stay short (${text.length} characters)`);
+  // 4200 (was 4000): the fork maps gma3_store_look_preset, gma3_build_song_show, gma3_import_sound, gma3_store_view and gma3_patch_replace_type.
+  assert.ok(text.length < 4200, `instructions stay short (${text.length} characters)`);
 });
 
 test("gma3_lua and gma3_command start by pointing at the structured tools; the observing tools say they watch over time", () => {

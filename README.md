@@ -118,6 +118,26 @@ are provided, but this does not establish equivalent live validation on Windows 
 See the [tested platform/version matrix](docs/compatibility.md) for the distinction between live probes,
 automated checks and deployments still awaiting qualification.
 
+## Fork additions (wolskey/gma3-mcp)
+
+Tools for what needed workarounds while programming song shows on onPC 2.5.1 ([details](docs/tools/show-workflows.md)):
+
+| Tool | What it does |
+| --- | --- |
+| `gma3_store_look_preset` | One look preset over many groups; `Group n` and parent fixtures are expanded to their cells on the server; phasers merged in the same call |
+| `gma3_build_song_show` | A timecode show from a songmap song map and a list of looks: linear cues with fades, a High accent sequence, internal timecode, the song's sound |
+| `gma3_import_sound` | A song into the Sounds pool: WAV 44.1 kHz/16-bit via ffmpeg, the 100 MB pool limit checked, the empty-sound trap detected |
+| `gma3_store_view` | A user view from a window list, imported and put on a view button |
+| `gma3_patch_replace_type` | Fixtures to another type in place, at the same FIDs and addresses, 3D poses restored |
+
+Fixed: `tc_slot "internal"` (-2, not -1), the false TCSlot mismatch in `gma3_set_property`, the false AttributeDefinitions
+isolation failure of the patch tools, `phase {from, step}` on grouped cells, the OffCue reference (`"Sequence N OffCue
+Part 0"`), and a warning on `Copy Preset`.
+
+Terminal and OSC: `gma3_command` runs through MA's terminal client (`via: "terminal"`, no plugin needed) and falls back to
+it when the bridge is down; every tool also runs from a shell with the `gma3` CLI (`gma3 <tool> --json '{...}'`). See
+[CLI and transports](docs/cli-and-transports.md).
+
 ## What you can do
 
 | Area | Capabilities |
