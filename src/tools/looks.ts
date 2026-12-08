@@ -20,6 +20,7 @@ import type { Gma3Bridge } from "../bridge.js";
 import type { Invoke, InvokeResult } from "../registry.js";
 import { json, type RegisterTools } from "./context.js";
 import { expandFixtures } from "./groups.js";
+import { loadJson, resolveColor, styleProblems, validatePalette, type LookDef, type Palette, type Rgbw } from "./palette.js";
 
 /** Most ids one look preset may cover (the look's selection is split into commands of a bounded length). */
 export const MAX_LOOK_IDS = 2048;
@@ -120,10 +121,10 @@ export async function expandTargets(bridge: Gma3Bridge, targets: Array<string | 
 }
 
 /** A colour as ColorRGB values (percent). */
-export function colorValues(c: { red?: number; green?: number; blue?: number; white?: number } | undefined): Array<{ attribute: string; value: number }> {
+export function colorValues(c: Rgbw | undefined): Array<{ attribute: string; value: number }> {
   if (!c) return [];
   const out: Array<{ attribute: string; value: number }> = [];
-  const map: Array<[keyof typeof c, string]> = [["red", "ColorRGB_R"], ["green", "ColorRGB_G"], ["blue", "ColorRGB_B"], ["white", "ColorRGB_W"]];
+  const map: Array<[keyof Rgbw, string]> = [["red", "ColorRGB_R"], ["green", "ColorRGB_G"], ["blue", "ColorRGB_B"], ["white", "ColorRGB_W"]];
   for (const [k, attr] of map) {
     const v = c[k];
     if (v === undefined) continue;
@@ -141,7 +142,7 @@ const targetsSchema = z.array(z.union([z.string(), z.number()])).min(1).describe
 export const lookPartSchema = z.object({
   targets: targetsSchema,
   intensity: z.number().min(0).max(100).optional().describe("Dimmer 0..100 percent"),
-  color: colorSchema.optional().describe("ColorRGB_R/G/B/W in percent"),
+  color: z.union([colorSchema, z.string()]).optional().describe("ColorRGB_R/G/B/W in percent, or a colour name from the palette"),
   values: z.array(valueSchema).optional().describe("More attribute values"),
   presets: z.array(presetRef).optional().describe("Presets applied first (At Preset), stored as values"),
 });
@@ -156,6 +157,8 @@ export const lookPhaserSchema = z
 
 export interface LookPresetArgs {
   preset: string;
+  palette?: Palette | string;
+  style?: "check" | "enforce" | "off";
   name?: string;
   existing?: "refuse" | "merge" | "overwrite";
   mode?: "selective" | "global";
@@ -176,13 +179,24 @@ export async function storeLookPreset(bridge: Gma3Bridge, invoke: Invoke, a: Loo
   if (!parts.length && !phasers.length) return { result: { operation, outcome: "failed", error: "give parts and/or phasers" }, isError: true };
   if (!a.preview && a.exclusive !== true) return { result: { operation, outcome: "failed", error: "exclusive must be true: the preset is built in the console's Preview environment and nobody else may use the console meanwhile" }, isError: true };
   const mode = a.expand ?? "leaves";
+  let palette: Palette | undefined;
+  let style: string[] = [];
+  try {
+    palette = loadJson<Palette>(a.palette ?? process.env.GMA3_PALETTE, "palette");
+    if (palette) validatePalette(palette);
+    for (const [i, p] of parts.entries()) if (typeof p.color === "string") p.color = resolveColor(p.color, palette, `parts[${i}]`);
+    if (a.style !== "off") style = styleProblems({ parts: parts as LookDef["parts"], phasers }, palette, `Preset ${a.preset}`);
+  } catch (err) {
+    return { result: { operation, outcome: "failed", error: (err as Error).message }, isError: true };
+  }
+  if (a.style === "enforce" && style.length) return { result: { operation, outcome: "failed", error: "style check failed; nothing was stored", style }, isError: true };
   const expansion: Array<Record<string, unknown>> = [];
   const looks: Array<Record<string, unknown>> = [];
   try {
     for (const [i, p] of parts.entries()) {
       const { ids, expansions } = await expandTargets(bridge, p.targets, mode, t);
       expansion.push({ part: i, ids: ids.length, targets: expansions });
-      const values = [...colorValues(p.color), ...(p.values ?? [])];
+      const values = [...colorValues(p.color as Rgbw | undefined), ...(p.values ?? [])];
       looks.push({ fixtures: ids, ...(p.intensity !== undefined ? { intensity: p.intensity } : {}), ...(values.length ? { values } : {}), ...(p.presets?.length ? { presets: p.presets } : {}) });
     }
   } catch (err) {
@@ -210,7 +224,7 @@ export async function storeLookPreset(bridge: Gma3Bridge, invoke: Invoke, a: Loo
     ? { presets: [{ preset: a.preset, ...(a.name ? { name: a.name } : {}), existing: a.existing ?? "refuse", mode: a.mode ?? "selective", looks }], exclusive: true, ...(a.detail ? { detail: true } : {}) }
     : undefined;
   if (a.preview) {
-    return { result: { operation, outcome: "preview", expansion, plan: { ...(storeCall ? { gma3_store_preset: storeCall } : {}), gma3_build_phaser: phaserCalls.map((c) => ({ ...c, exclusive: true })) } }, isError: false };
+    return { result: { operation, outcome: "preview", ...(style.length ? { style } : {}), expansion, plan: { ...(storeCall ? { gma3_store_preset: storeCall } : {}), gma3_build_phaser: phaserCalls.map((c) => ({ ...c, exclusive: true })) } }, isError: false };
   }
   const steps: Array<Record<string, unknown>> = [];
   if (storeCall) {
@@ -223,7 +237,7 @@ export async function storeLookPreset(bridge: Gma3Bridge, invoke: Invoke, a: Loo
     steps.push({ tool: "gma3_build_phaser", ok: ok(r), result: r.result });
     if (!ok(r)) return { result: { operation, outcome: steps.length > 1 ? "partial" : "failed", summary: `a phaser of Preset ${a.preset} failed; the steps before it stay`, expansion, steps }, isError: true };
   }
-  return { result: { operation, outcome: "succeeded", summary: `Preset ${a.preset}: ${looks.length} part(s) and ${phaserCalls.length} phaser(s) stored and read back`, expansion, steps }, isError: false };
+  return { result: { operation, outcome: "succeeded", summary: `Preset ${a.preset}: ${looks.length} part(s) and ${phaserCalls.length} phaser(s) stored and read back`, ...(style.length ? { style } : {}), expansion, steps }, isError: false };
 }
 
 export const registerLookTools: RegisterTools = (server, ctx) => {
@@ -244,6 +258,8 @@ export const registerLookTools: RegisterTools = (server, ctx) => {
         existing: z.enum(["refuse", "merge", "overwrite"]).optional().describe("When the preset exists (default refuse)"),
         mode: z.enum(["selective", "global"]).optional().describe("Preset mode (default selective)"),
         expand: z.enum(["leaves", "none"]).optional().describe("leaves (default): down to the deepest subfixtures; none: as given"),
+        palette: z.union([z.string(), z.record(z.string(), z.any())]).optional().describe("Palette file or object for colour names (default GMA3_PALETTE; see gma3_palette)"),
+        style: z.enum(["check", "enforce", "off"]).optional().describe("Palette style check: check (default, problems reported), enforce (refused), off"),
         parts: z.array(lookPartSchema).max(16).optional().describe("Up to 16 parts, applied in order (a later part wins on shared cells)"),
         phasers: z.array(lookPhaserSchema).max(8).optional(),
         exclusive: z.boolean().optional(),
